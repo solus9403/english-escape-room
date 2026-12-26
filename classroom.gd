@@ -26,7 +26,7 @@ func sample(id):
 	return sounds[path]
 func step_sound():
 	stride=(stride+1)%4
-	var surface=room.surface(p.position)
+	var surface=room.surface(room.to_local(p.position))
 	feet.stream=sample(surface+str(stride))
 	feet.pitch_scale=randf_range(.94,1.045)
 	feet.volume_db=linear_to_db(d.fx*.9)

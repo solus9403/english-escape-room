@@ -1,5 +1,6 @@
 extends "res://fixtures.gd"
 func design(r):
+	exterior()
 	match r:
 		0:agency()
 		1:school()
@@ -15,7 +16,10 @@ func desk(n,w,d,h=1,metal=false):
 				tube(n,Vector3(px,.025,pz),Vector3(px,h-.06,pz),.032,iron)
 				box(n,px,.043,pz,.085,.083,.085,ebony,2)
 			else:turned(n,px,pz,h,.071,wood)
-	rounded(n,0,h-.046,0,w,.092,d,wood,.039)
+	loft(n,0,h-.098,0,w*.5,.098,d*.5,wood,[0,.005,.01,.94,.11,.975,.23,.99,.49,1.,.77,.999,.93,.989,1.,.97,1.,.001],.148)
+	for a in [-1,1]:
+		box(n,a*(w*.5-.123),h-.19,0,.037,.16,d-.161,wood)
+		pin(n,a*(w*.5-.121),h-.14,d*.5-.028)
 	rounded(n,0,h-.093,0,w-.028,.024,d-.032,brass if index!=1 else iron,.009)
 	rounded(n,0,h-.137,0,w-.104,.085,d-.078,wood,.024)
 	if index==1:
@@ -28,7 +32,12 @@ func sheets(n,x,y,z):
 		for i in 5:box(a,0,.007,-.16+i*.06,.31,.004,.009,navy)
 func suitcase(n,px,py,pz,col,lid=false):
 	var k=group(n,px,py,pz)
-	rounded(k,0,.26,0,1.41,.52,.84,skin if index==2 else col,.097)
+	loft(k,0,0,0,.708,.52,.42,skin if index==2 else col,PAD,.19)
+	for j in 38:
+		for y in [.069,.457]:box(k,-.546+j*.0295,y,.418,.016,.004,.005,ivory)
+	for x in [-.47,.47]:
+		for j in 6:disk(k,x,.105+j*.049,.439,.017,.012,ebony)
+		for s in [-1,1]:box(k,x+s*.062,.431,.463,.013,.142,.026,brass)
 	for x in [-1,1]:
 		for y in [.068,.435]:
 			rounded(k,x*.621,y,.366,.159,.119,.121,brass,.045)
@@ -39,7 +48,7 @@ func suitcase(n,px,py,pz,col,lid=false):
 		box(k,a*.47,.43,.445,.139,.13,.05,brass)
 		pin(k,a*.47,.427,.478,.019)
 	var top=group(k,0,.52,-.42)
-	rounded(top,0,.082,.42,1.43,.165,.85,skin if index==2 else col,.076)
+	loft(top,0,0,.42,.718,.18,.432,skin if index==2 else col,PAD,.221)
 	box(top,0,.018,.42,1.451,.038,.87,brass)
 	for a in [-1,1]:box(top,a*.47,.1,.42,.088,.159,.86,wood)
 	if lid:slide=top
@@ -54,9 +63,17 @@ func archive_drawers(n,w,rows,col):
 		for side in [-1,1]:pin(n,side*.174,y+.04,.49,.01)
 		sign3(n,"FILE     %02d"%(j+1),0,y+.04,.498,.0011).modulate=Color(ebony)
 func window(n,x,y,z,w,h,mountain=false):
-	box(n,x,y,z,w+.17,h+.19,.12,wood)
-	if mountain:slab(n,x,y,z+.075,w,h,.04,"range")
-	else:box(n,x,y,z+.075,w,h,.04,"city")
+	var glass=box(n,x,y,z,w,h,.014,"17355a")
+	var pane=StandardMaterial3D.new()
+	pane.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	pane.albedo_color=Color(.19,.37,.61,.09 if mountain else .14)
+	pane.roughness=.16
+	pane.metallic=.39
+	glass.material_override=pane
+	glass.cast_shadow=0
+	for side in [-1,1]:
+		box(n,x+side*w*.5,y,z,w*.024,h+.18,.23,wood)
+		box(n,x,y+side*h*.5,z,w+.12,.09,.24,wood)
 	for a in [-1,0,1]:box(n,x+w*a*.28,y,z+.12,.052,h,.049,navy)
 	box(n,x,y-h*.5,z+.14,w+.24,.083,.31,wood)
 	box(n,x,y+.23*h,z+.15,w,.067,.056,navy)
@@ -131,12 +148,48 @@ func agency():
 	lamp(Vector3(2.7,2.47,-1),3.48,1.15,"92d5ff")
 	var lost=stop(3,3.45,2.61,2.39,1.07,-1.98)
 	box(lost,0,1.16,0,2.29,2.32,.82,wood)
-	for j in 6:
-		var x=(j%3-1)*.748
-		var y=.68+int(j/3)*.98
-		box(lost,x,y,.42,.668,.88,.057,navy)
-		box(lost,x,y-.294,.54,.44,.22,.22,[iron,cloth,ivory][j%3],1)
+	for j in 8:
+		var x=(j%4-1.5)*.548
+		var y=.68+int(j/4)*.98
+		box(lost,x,y,.42,.506,.88,.057,navy)
+		var shelf=group(lost,x,y-.088,.509)
+		box(shelf,0,-.308,0,.518,.04,.28,wood)
 		sign3(lost,"0"+str(j+1),x,y+.29,.47,.0028)
+		match j:
+			0:
+				rounded(shelf,0,0,0,.106,.57,.039,skin,.019)
+				disk(shelf,0,0,.033,.284,.064,brass)
+				disk(shelf,0,0,.074,.239,.026,ivory)
+				for k in 12:
+					var a=TAU*k/12
+					box(shelf,.1*sin(a),.1*cos(a),.089,.009,.019,.005,ebony).rotation.z=-a
+				box(shelf,.03,.026,.093,.01,.093,.008,ebony).rotation.z=-.83
+				box(shelf,-.03,.01,.096,.01,.079,.007,ebony).rotation.z=1.15
+			1:
+				loft(shelf,0,-.264,0,.196,.272,.143,cloth,[0,.97,.2,1.,.5,.95,.7,.83,.88,.59,.97,.29,1.,.002])
+				rounded(shelf,0,-.19,.116,.33,.094,.081,ebony,.039)
+			2:
+				rounded(shelf,0,-.084,0,.231,.446,.065,nickel,.031)
+				rounded(shelf,0,-.084,.035,.212,.413,.021,ebony,.01)
+				disk(shelf,0,-.257,.049,.023,.007,nickel)
+			3:
+				taper(shelf,0,-.105,0,.39,.012,.118,cloth)
+				ring(shelf,.04,.157,0,.054,.012,brass,true)
+				box(shelf,0,-.018,0,.024,.361,.024,wood,2)
+			4:
+				for t in [-1,1]:
+					ring(shelf,t*.114,0,0,.094,.011,brass,true)
+					tube(shelf,Vector3(t*.207,0,0),Vector3(t*.19,.145,-.063),.008,ebony)
+				box(shelf,0,.018,0,.036,.012,.011,brass)
+			5:
+				rounded(shelf,0,-.064,0,.26,.42,.109,cloth,.053)
+				for t in [-1,1]:rounded(shelf,t*.153,-.057,0,.09,.396,.086,cloth,.041).rotation.z=t*.18
+				box(shelf,0,-.06,.063,.013,.411,.01,brass)
+			6,7:
+				for t in [-1,1]:
+					var boot=group(shelf,t*.105,-.231,0)
+					loft(boot,0,0,0,.077,.104,.154,skin if j==6 else ivory,PAD,.62)
+					loft(boot,0,.04,-.047,.076,.17 if j==6 else .37,.077,skin if j==6 else ivory,PAD,.67)
 	tag(lost,3,2.36,.47)
 	var drawer=stop(4,2.76,-4.48,2.64,1.18)
 	desk(drawer,2.62,1.24)
@@ -195,7 +248,10 @@ func school():
 			sign3(tt,data.timetable[j][k],x,y,.16,.00295)
 	tag(tt,2,3.16,.11)
 	var clock=stop(3,2.94,-5,2,.59,0,3.34)
-	disk(clock,0,2.41,.07,1.85,.22,wood)
+	loft(clock,0,2.41,-.05,.963,.27,.963,wood,[0,.01,.01,.95,.21,.988,.34,1.,.53,.96,.62,.99,.84,.946,1.,.9,1.,.02]).rotation.x=PI/2
+	for i in 60:
+		var a=i*TAU/60
+		box(clock,.765*sin(a),2.41+.765*cos(a),.243,.01,.046,.009,ebony).rotation.z=-a
 	disk(clock,0,2.41,.2,1.68,.068,paper)
 	ring(clock,0,2.41,.247,.836,.036,brass,true)
 	ring(clock,0,2.41,.243,.504,.008,wood,true)
@@ -226,7 +282,7 @@ func school():
 	box(self,0,3.74,5.6,2.35,1.05,.26,iron)
 	for side in [-1,1]:
 		box(post(side*5.1,7.5,.2,4,4),0,2,0,.2,4,.2*20,wood)
-		var bed=post(side*2.88,7.92,2,2.8,1.09)
+		var bed=post((-1.99 if side<0 else 2.88),7.92,2,2.8,1.09)
 		box(bed,0,.32,0,2,.64,2.8,wood)
 		box(bed,0,.73,0,2,.24,2.81,paper)
 		box(bed,0,.874,-.35,2.025,.16,2.06,accent)
@@ -248,14 +304,14 @@ func school():
 func terminal():
 	# Island platform between a sleeper and the station arcade.
 	var train=post(-4.12,0,1.71,10.82,3.34,PI/2)
-	box(train,0,1.65,0,10.8,2.67,1.68,"67212b")
-	box(train,0,2.38,.849,10.7,1.38,.045,"cfa967")
+	box(train,0,1,0,10.8,1.48,1.68,"67212b")
+	box(train,0,2.98,.849,10.7,.29,.045,"cfa967")
 	for h in [.61,1.56,3.15]:box(train,0,h,.878,10.8,.05,.06,brass)
 	box(train,0,3.16,0,10.84,.35,1.85,iron)
 	for k in 7:
 		var u=-4.56+k*1.52
-		box(train,u,2.35,.91,1.26,1.06,.073,navy)
-		box(train,u,2.35,.958,1.136,.94,.034,"city")
+		box(train,u,1.778,.91,1.52,.14,.12,brass)
+		for side in [-1,1]:box(train,u+side*.69,2.35,.91,.15,1.22,.11,navy)
 		box(train,u,2.76,.99,1.09,.058,.04,flame)
 		for side in [-1,1]:box(train,u+side*.51,2.33,.987,.112,.92,.069,cloth)
 		disk(train,u,.37,.73,.67,.23,navy)
@@ -362,8 +418,8 @@ func outpost():
 		var wall=group(self,rad*sin(a),0,rad*cos(a),a+PI)
 		if oblique:
 			var segment=post(rad*sin(a),rad*cos(a),4.46,.22,4.71,a+PI)
-			slab(segment,0,2.4,0,4.47,4.8,.2,"oak")
-		if j!=4:
+			pass
+		if j not in [0,4]:
 			window(wall,0,2.98,.15,4.08 if oblique else 3.72,3.65,true)
 			slab(wall,0,.54,.23,4.12,1.08,.21,"oak")
 		var start=Vector3(4.69*sin(a),4.68,4.69*cos(a))
@@ -386,7 +442,10 @@ func outpost():
 	taper(map,0,.142,0,.176,.94,.669,wood)
 	taper(map,0,.895,0,.242,.658,1.19,wood)
 	for y in [.112,.236,.813,1.045]:ring(map,0,y,0,.846 if y<.16 else .667 if y<1 else 1.391,.022,brass)
-	box(map,0,1.07,0,2.83,.15,2.83,wood,2)
+	loft(map,0,.974,0,1.436,.173,1.436,wood,[0,.03,.01,.91,.14,.94,.2,.98,.34,.97,.45,.999,.65,1.,.76,.99,.82,.98,.92,.99,1.,.946,1.,.001])
+	for i in 96:
+		var a=i*TAU/96
+		box(map,1.317*sin(a),1.152,1.317*cos(a),.009,.01,.052 if i%4 else .098,brass).rotation.y=a
 	ring(map,0,1.16,0,1.36,.043,brass)
 	slab(map,0,1.169,0,2.16,.036,1.32,"survey")
 	for j in 8:
@@ -433,7 +492,7 @@ func vault():
 	# A circular lock chamber, ringed by angled equipment bays.
 	for j in 12:
 		var a=TAU*j/12
-		if j==6:continue
+		if j in [0,6]:continue
 		var rack=post(4.68*sin(a),4.68*cos(a),2.47,.47,5.4,a+PI)
 		slab(rack,0,2.68,0,2.46,5.36,.47,"alloy",1,2)
 		box(rack,0,2.46,.244,1.884,4.66,.084,navy)
@@ -454,7 +513,8 @@ func vault():
 		ring(self,0,4.88-j*.36,0,3.51-j*.78,.132,iron)
 		ring(self,0,4.75-j*.36,0,3.51-j*.78,.044,ice)
 	var core=stop(3,0,-.52,1.97,1.97,0,3.29)
-	box(core,0,.59,0,1.97,1.18,1.97,navy,2)
+	loft(core,0,0,0,.995,1.18,.995,navy,[0,.01,.01,.99,.13,1.,.24,.964,.31,.89,.69,.89,.81,.96,.85,.94,.93,1.,1.,.97,1.,.01],1.,0.,.024)
+	for y in [.41,.51,.61,.71,.81]:ring(core,0,y,0,.917,.017,nickel)
 	for y in [.12,.29,1.12,3.52,3.69]:ring(core,0,y,0,.93,.047,ice if y==1.12 else iron)
 	box(core,0,4.27,0,1.82,1.28,1.82,navy,2)
 	for j in 24:
@@ -477,7 +537,15 @@ func vault():
 		var id=[0,1,2,4][j]
 		var panel=stop(id,3.22*sin(a),3.22*cos(a),1.42,1.06,a+PI)
 		box(panel,0,.15,0,1.32,.3,1.02,iron)
-		box(panel,0,.79,0,.73,1.43,.71,navy)
+		loft(panel,0,.182,0,.514,1.36,.391,navy,[0,.98,.1,1.,.16,.81,.32,.63,.63,.64,.83,.81,1.,1.],.48)
+		for side in [-1,1]:
+			for line in 3:
+				var last=Vector3(side*.46,.21,.15)
+				for m in 12:
+					var t=(m+1)/12.
+					var tip=Vector3(side*(.46+.17*sin(PI*t)),.21+1.23*t,.15-line*.1*sin(PI*t))
+					tube(panel,last,tip,.025,iron if line else brass)
+					last=tip
 		var screen=group(panel,0,1.63,0)
 		screen.rotation.x=-.32
 		box(screen,0,0,0,1.44,1.06,.249,iron)
@@ -494,4 +562,5 @@ func vault():
 		lamp(panel.to_global(Vector3(0,2.65,.79)),3.97,1.6,"718bff" if j%2 else "36c3e8")
 	lamp(Vector3(0,2.32,0),4,1.86,"4efbff")
 	sign3(self,"VAULT   /   12",0,3.65,-5.03,.006)
+
 

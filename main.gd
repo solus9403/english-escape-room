@@ -1,4 +1,7 @@
 extends "res://missions.gd"
+var radar
+var guide
+var last_task=""
 var timer
 var status
 var prompt
@@ -23,6 +26,13 @@ func _ready():
 	timer=badge("",555,18,170)
 	status=badge("",20,18,340)
 	prompt=badge("",343,632,594)
+	radar=place(Control.new(),1082,92,178,178)
+	hud.add_child(radar)
+	radar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	radar.draw.connect(draw_plan)
+	guide=place(HBoxContainer.new(),20,80,304,80)
+	guide.add_theme_constant_override("separation",6)
+	hud.add_child(guide)
 	place(label("+",30,white,hud),620,340,40,40)
 	place(btn("Tab   가방",bag,hud),22,646)
 	place(btn("J   기록",journal,hud),165,646)
@@ -49,8 +59,14 @@ func menu():
 	hud.hide()
 	page("E N G L I S H    E S C A P E     •     NIGHT SHIFT",false)
 	label("The Secret of Room 12",50)
-	label("학교 연구실의 보안 장치가 켜졌습니다. 열쇠 네 개를 찾아 탈출하세요.",21,mint)
+	label("사라진 요원의 마지막 행적을 추적하고, 네 열쇠로 12호실을 여세요.",21,mint)
 	label("WASD  이동     •     마우스  시점     •     E  조사     •     Esc  설정",20)
+	var preview=row()
+	for i in 5:
+		var v=VBoxContainer.new()
+		preview.add_child(v)
+		card_image(v,i,[0,3,4,0,3][i],132)
+		label(["요원 식별","비밀 시간","거짓 기록","목적지","최종 금고"][i],16,gold,v)
 	var h=row()
 	btn("‹",cycle.bind(-1),h)
 	label("CASE   0%d    /    03"%(scenario+1),24,gold,h)
@@ -92,18 +108,42 @@ func restore():
 	music.play()
 	if d.done:results()
 	else:pause_game()
+const ORIGINS=[Vector3.ZERO,Vector3(4,0,-19.5),Vector3(4,0,-35),Vector3(4,0,-50.5),Vector3(4,0,-66)]
+var wing={}
+var shared_lights=[]
+func build_section(j):
+	if wing.has(j):return wing[j]
+	var unit=preload("locations.gd").new()
+	add_child(unit)
+	unit.build(c,j,d.low,wing.is_empty())
+	if wing.is_empty():
+		for light in unit.get_children():
+			if light is DirectionalLight3D or light is WorldEnvironment:
+				light.reparent(self)
+				shared_lights.append(light)
+	unit.position=ORIGINS[j]
+	wing[j]=unit
+	return unit
+func prepare_next():
+	if r<4:build_section(r+1)
 func load_room():
-	if room:
-		remove_child(room)
-		room.queue_free()
+	last_task=""
+	for light in shared_lights:
+		remove_child(light)
+		light.queue_free()
+	shared_lights.clear()
+	for unit in wing.values():
+		remove_child(unit)
+		unit.queue_free()
+	wing.clear()
 	r=d.room
 	c=Cases.new(d.seed)
-	room=preload("locations.gd").new()
-	add_child(room)
-	room.build(c,r,d.low)
+	room=build_section(r)
+	if r>0:room.shutter.position.y=1.5
+	if d.stage>=2:prepare_next()
 	walking=false
 	steps=0.
-	p.position=Vector3(0,.94,3.73 if r==4 else 4.27)
+	p.position=room.position+Vector3(0,.94,3.73 if r==4 else 4.27)
 	p.rotation.y=0
 	p.eye.rotation.x=[-.046,-.1,-.038,-.118,-.024][r]
 	p.speed=d.sens
@@ -130,7 +170,10 @@ func _physics_process(dt):
 	if not active or panel.visible or d.done:return
 	var before=p.position
 	p.walk(dt)
-	if p.position.z< -5.94 and d.stage>=3:
+	var local=room.to_local(p.position)
+	if r>0 and (r!=1 or local.x< -3) and local.z>(9.19 if r==1 else 5.19):
+		p.position.z=room.position.z+(9.19 if r==1 else 5.19)
+	if d.stage>=3 and local.z<(-6.65 if r==4 else -10.45):
 		if r==4:
 			d.done=true
 			sfx(8)
@@ -138,11 +181,18 @@ func _physics_process(dt):
 		else:
 			d.room+=1
 			d.stage=0
-			sfx(8)
-			load_room()
+			r=d.room
+			room=wing[r]
+			sequence=[]
+			selected=-1
+			sfx("bolt")
+			create_tween().tween_property(room.shutter,"position:y",1.5,.52)
+			last_task=""
 		Save.write(d)
 		return
-	if abs(p.position.x)>5 or abs(p.position.z)>10:load_room()
+	if r>0 and wing.has(r-1) and wing[r-1].visible and local.z<(8 if r==1 else 4.4):
+		wing[r-1].visible=false
+		wing[r-1].process_mode=Node.PROCESS_MODE_DISABLED
 	var moved=p.position.distance_to(before)
 	if moved>dt*.28:
 		steps+=moved
@@ -176,8 +226,24 @@ func _process(dt):
 	timer.text="연습" if d.practice else ("시간 초과" if left==0 else "%02d : %02d"%[int(left/60),left%60])
 	status.text="%02d   /   %s    %d·3"%[r+1,c.titles[r],found_count()]
 	status.add_theme_font_size_override("font_size",18)
+	radar.queue_redraw()
+	var aim=next_site()
+	var code=str([r,aim,d.stage,d.found.size()])
+	if code!=last_task:
+		last_task=code
+		for old in guide.get_children():
+			guide.remove_child(old)
+			old.queue_free()
+		for k in 3:
+			var photo=card_image(guide,r,k,86)
+			photo.modulate=Color.WHITE if r*3+k in d.found else Color(.82,.84,.95) if aim==k else Color(.5,.57,.65,.95)
+		if aim in [3,4]:card_image(guide,r,aim,98)
+		for j in d.keys:
+			var key=label(str(c.codes[d.seed][j]),18,gold,guide)
+			key.add_theme_stylebox_override("normal",style("0e1e32e0",6,4))
 	var i=p.target()
-	prompt.text="E    /    "+c.sites[r][i] if i>=0 and i<=5 else ("열린 문을 통과하세요." if d.stage>=3 else c.goals[r])
+	if i>=0 and not room.is_ancestor_of(p.ray.get_collider()):i=-1
+	prompt.text="E    /    "+c.sites[r][i] if i>=0 and i<=5 else ("열린 문을 통과하세요." if d.stage>=3 else task_line(aim))
 	prompt.add_theme_font_size_override("font_size",19)
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -209,10 +275,42 @@ func _input(e):
 			var q=PhysicsRayQueryParameters3D.create(p.eye.global_position,p.eye.global_position+p.eye.project_ray_normal(e.position)*5)
 			q.exclude=[p.get_rid()]
 			var hit=get_world_3d().direct_space_state.intersect_ray(q)
-			if hit and hit.collider.get_meta("id",-1)>=0:inspect(hit.collider.get_meta("id"))
+			if hit and room.is_ancestor_of(hit.collider) and hit.collider.get_meta("id",-1)>=0:inspect(hit.collider.get_meta("id"))
 			elif not assist:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 func inspect_target():
 	var i=p.target()
-	if i>=0:inspect(i)
+	if i>=0 and room.is_ancestor_of(p.ray.get_collider()):inspect(i)
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and active and not panel.visible:pause_game()
+
+func next_site():
+	if d.stage>=2:return 5
+	for k in 3:
+		if not d.found.has(r*3+k):return k
+	return mini(5,3+d.stage)
+func task_line(aim):
+	if aim<3:return "%02d  %s    /    "%[aim+1,c.sites[r][aim]]+c.leads[r][aim]
+	if aim==3:return "04    /    "+c.goals[r]
+	if aim==4:return "05    /    "+c.leads[r][3]
+	return "EXIT    /    "+("열쇠 순서대로 숫자를 입력하세요." if r==4 else "출구에서 열쇠를 사용하세요.")
+func draw_plan():
+	var base=Vector2(89,84 if r!=1 else 66)
+	var scale_px=9.6 if r==1 else 12.
+	var rect=Rect2(0,0,178,178)
+	radar.draw_style_box(style("081728da",14),rect)
+	radar.draw_rect(Rect2(base-Vector2(5,5.5)*scale_px,Vector2(10,15 if r==1 else 11)*scale_px),Color("638394"),false,1.5)
+	var aim=next_site()
+	if r==1:radar.draw_line(base+Vector2(-3,5.5)*scale_px,base+Vector2(5,5.5)*scale_px,Color("638394"),2)
+	for i in 6:
+		var v=room.to_local(room.stations[i].global_position) if i<5 else Vector3(0,0,-5.4)
+		var at=base+Vector2(v.x,v.z)*scale_px
+		var active_pin=i==aim
+		var color=Color(gold if active_pin else mint if (i<3 and r*3+i in d.found) or (i>=3 and i<aim) else "8294a8")
+		if active_pin:radar.draw_arc(at,12+sin(Time.get_ticks_msec()*.005)*1.5,0,TAU,28,color,1.7,true)
+		radar.draw_circle(at,8.5,color)
+		radar.draw_string(font,at+Vector2(-4,4),str(i+1) if i<5 else "E",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color(ink))
+	var loc=room.to_local(p.position)
+	var center=(base+Vector2(loc.x,loc.z)*scale_px).clamp(Vector2(8,8),Vector2(170,170))
+	var pts=PackedVector2Array()
+	for v in [Vector2(0,-10),Vector2(-7,7),Vector2(0,4),Vector2(7,7)]:pts.append(center+v.rotated(-p.rotation.y))
+	radar.draw_colored_polygon(pts,Color.WHITE)

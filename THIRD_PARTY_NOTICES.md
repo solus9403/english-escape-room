@@ -7,3 +7,4 @@
 
 The new shoe impacts, paper movements, camera and mechanical actions are edited from original Sound plugin generations for this project. The timber, stone, plaster, brick and industrial surface maps and the mountain view, globe and survey map were procedurally authored for Room 12.
 The evidence board uses four fictional photographs generated with Higgsfield Seedream 5.5. OpenAI image generation supplied the walnut, leather, metal, brick and cork surfaces and skyline and alpine images. Surface normal maps derived in Godot.
+The clue cards are original in-engine captures. Furniture profiles, outdoor geometry, precipitation and building shaders were authored in Godot. No assets from reference games are used.

@@ -256,7 +256,8 @@ func sign3(p,s,x,y,z,scale_px=0.006):
 	p.add_child(t)
 	t.position=Vector3(x,y,z)
 	return t
-func build(c,r,low):
+var shutter
+func build(c,r,low,lighting=true):
 	data=c
 	economical=low
 	index=r
@@ -279,13 +280,15 @@ func build(c,r,low):
 		shared_sky.sky_material=skylight
 	env.environment.sky=shared_sky
 	env.environment.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
-	add_child(env)
+	if lighting:add_child(env)
+	else:env.free()
 	var sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-56,-34,0)
 	sun.light_color=Color("96c4ff")
 	sun.light_energy=.134
 	sun.shadow_enabled=not low
-	add_child(sun)
+	if lighting:add_child(sun)
+	else:sun.free()
 	shell(r)
 	design(r)
 	merge_fixtures()
@@ -297,21 +300,57 @@ func shell(r):
 	if r!=3:slab(self,0,height+.1,0,10,.2,11,"alloy" if r==4 else "oak",3,3).cast_shadow=0
 	for side in [-1,1]:
 		var wall=post(5.1*side,0,11,.2,height,-side*PI/2)
-		slab(wall,0,height*.5,0,11,height,.2,key,5,2.6)
+		if r==0 or (r==1 and side==-1):
+			var sill=1.085 if r==0 else 1.32
+			var top=3.835 if r==0 else 3.82
+			slab(wall,0,sill*.5,0,11,sill,.2,key,5,1)
+			slab(wall,0,(top+height)*.5,0,11,height-top,.2,key,5,1)
+			for x in ([-5.075,0,5.075] if r==0 else [-5.225,-1.725,1.725,5.225]):
+				slab(wall,x,(top+sill)*.5,0,(1.1 if x==0 else .85) if r==0 else (.55 if abs(x)>5 else .45),top-sill,.2,key)
+		elif r!=3 and not (r==2 and side==-1):slab(wall,0,height*.5,0,11,height,.2,key,5,2.6)
 		var front=post(side*3.05,-5.6,4,.2,height)
 		slab(front,0,height*.5,0,4,height,.2,key,1.97,2.6)
 		if r==1:
-			var back=post(3.05*side,5.6,4,.2,4)
-			slab(back,0,2,0,4,4,.2,key)
+			var back=post(3.05 if side>0 else -2,5.6,4 if side>0 else 2,.2,4)
+			slab(back,0,2,0,4 if side>0 else 2,4,.2,key)
 		else:
 			pass
 		box(self,side*1.12,1.6,-6.53,.16,3.2,2.58,navy)
 		box(self,side*1.06,1.51,-5.33,.16,3,.32,iron)
 		locks.append(box(self,side*1.05,1.51,-5.15,.037,2.8,.04,amber))
-	var rear=post(0,9.6 if r==1 else 5.6,10,.2,height)
-	slab(rear,0,height*.5,0,10,height,.2,key,5,2.6)
+	if r==0:
+		slab(post(0,5.6,10,.2,height),0,height*.5,0,10,height,.2,key,5,2.6)
+	else:
+		var entry=-4 if r==1 else 0
+		var depth=9.6 if r==1 else 5.6
+		if r==1:
+			slab(post(1,9.6,8,.2,4),0,2,0,8,4,.2,key)
+			slab(post(-3,7.55,.16,4.12,4),0,2,0,.16,4,4.12,"oak")
+			box(self,-4,3.57,5.6,2,1,.22,iron)
+			lamp(Vector3(-4,2.65,6.5),3,1.4,"77caff")
+		else:
+			for a in [-1,1]:slab(post(a*3,5.6,4,.2,height),0,height*.5,0,4,height,.2,key)
+		box(self,entry,(height+3)*.5,depth,2,height-3,.24,iron)
+		shutter=solid(Vector3(entry,4.6,depth),Vector3(2,3,.15))
+		slab(shutter,0,0,0,2,3,.16,"alloy")
+		for a in [-1,1]:box(shutter,a*.85,0,-.097,.022,2.77,.015,amber)
+		sign3(shutter,"ROOM   0"+str(r+1),0,0,-.1,.005).rotation.y=PI
+	for a in [-1,1]:
+		slab(post(a*1.11,-7.75,.18,4.6,3.3),0,1.6,0,.18,3.2,4.6,"alloy")
+		for j in 4:
+			box(self,a*1.005,1.5,-6-j, .075,3,.084,iron)
+			box(self,a*.96,1.68,-6-j,.022,1.84,.034,ice)
+	slab(self,0,-.065,-7.75,2.1,.126,4.6,"alloy")
+	box(self,0,3.13,-7.75,2.1,.26,4.6,navy)
+	for j in 3:
+		for a in [-1,1]:box(self,a*.138,.006,-6.6-j,.36,.012,.045,brass).rotation.y=-a*.58
+	if r==4:
+		slab(self,0,1.54,-9.83,2.05,3.1,.19,"oak")
+		for a in [-1,1]:box(self,a*.77,1.5,-9.71,.084,2.88,.05,flame)
+		sign3(self,"FREEDOM",0,1.77,-9.69,.006)
+	lamp(Vector3(0,2.66,-7.78),3.44,1.4,"76cfe9")
 	slab(self,0,(height+3)/2,-5.6,2.17,height-3,.2,key)
-	box(self,0,0,-6.5,2.3,.09,2.5,iron)
+	
 	box(self,0,3.05,-5.31,2.33,.18,.3,navy)
 	box(self,0,3.02,-5.14,1.65,.055,.04,ice)
 	door=solid(Vector3(0,1.48,-5.41),Vector3(2.1,3,.23),5)
@@ -326,7 +365,7 @@ func shell(r):
 	elif r==2:
 		for x in [-.44,.44]:
 			box(door,x,.3,.18,.81,1.2,.08,iron)
-			box(door,x,.3,.23,.71,1.1,.05,"city")
+			box(door,x,.3,.23,.71,1.1,.05,navy)
 	else:
 		for h in [-.87,.12,.96]:
 			box(door,0,h,.18,1.6,.64,.056,wood if r!=3 else iron)
@@ -375,7 +414,12 @@ func merge_fixtures():
 		if node!=self:continue
 		var mat=m.material_override
 		var key=[mat,m.mesh if m.mesh is ArrayMesh else m.mesh.get_class()]
-		if m.mesh is CylinderMesh and m.mesh.top_radius!=m.mesh.bottom_radius:continue
+		if m.mesh is CylinderMesh and m.mesh.top_radius!=m.mesh.bottom_radius:
+			if not is_equal_approx(m.mesh.top_radius,.002):continue
+			m.scale*=Vector3(m.mesh.bottom_radius,1,m.mesh.bottom_radius)
+			m.mesh.bottom_radius=1.
+			m.mesh.top_radius=.002
+			key.append("pine")
 		if not groups.has(key):groups[key]=[]
 		groups[key].append(m)
 	for key in groups:

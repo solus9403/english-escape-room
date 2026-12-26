@@ -30,3 +30,7 @@ Esc에서 시간 연장, 연습, 현재 방 재시작과 확정 후 통과 처�
 |03|Jay · phone|Math 4:00 Living room TV|Movie → Tennis · 1|Ben · Market|8264|
 
 마지막 자료 복원은 차례대로 국가, 과목, 음식, 겨울 계획을 고릅니다. CASE 01은 Brazil, Art, spaghetti, join a space camp입니다. CASE 02는 Canada, Music, a steak, go skiing입니다. CASE 03은 Kenya, Math, a sandwich, visit my cousins입니다.
+
+## 추리 과정 지도
+
+요원을 먼저 지목하고 누구의 물건인지 말합니다. 여행 기록은 오전과 오후를 정한 뒤 음식과 증상까지 일치하는 행을 고릅니다. 지도에서는 취미와 겨울 계획이 일치하는 사람을 선택해야 경로가 나옵니다. 출구를 지나면 셔터가 닫히므로 실물 조사는 이동 전에 마치세요.

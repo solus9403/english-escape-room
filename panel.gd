@@ -97,3 +97,16 @@ func page(t,close=true):
 func resume():
 	panel.hide()
 	clear_panel()
+
+func card_image(parent,level,site,w=144):
+	var view=TextureRect.new()
+	var crop=AtlasTexture.new()
+	crop.atlas=preload("res://assets/clues.jpg")
+	crop.region=Rect2(site*320,level*200,320,200)
+	crop.filter_clip=true
+	view.texture=crop
+	view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	view.custom_minimum_size=Vector2(w,w*.625)
+	view.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(view)
+	return view

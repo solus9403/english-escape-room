@@ -1,4 +1,4 @@
-extends "res://room.gd"
+extends "res://exterior.gd"
 const skin="hide"
 const ebony="1c1b1a"
 const nickel="b6afa0"
@@ -12,12 +12,37 @@ func pull(n,x,y,z,w):
 		disk(n,x+s*w/2,y,z+.045,.034,.08,brass)
 		box(n,x+s*w/2,y,z+.09,.05,.05,.05,brass,1)
 	tube(n,Vector3(x-w*.5,y,z+.09),Vector3(x+w*.5,y,z+.09),.021,brass)
+# Closed rings around a vertical profile. Exponent 1 gives a turned
+# section, lower exponents give continuous bent plywood or upholstery.
+func loft(n,x,y,z,w,h,d,col,profile,power=1.,bend=0.,flutes=0.):
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count=36 if economical else 96
+	var stride=count+1
+	for j in profile.size()/2:
+		var height=profile[j*2]
+		var radius=profile[j*2+1]
+		for i in stride:
+			var u=float(i)/count
+			var a=u*TAU
+			var t=radius*(1+flutes*sin(24*a))
+			var px=signf(cos(a))*pow(absf(cos(a)),power)*t
+			var pz=signf(sin(a))*pow(absf(sin(a)),power)*t
+			st.set_uv(Vector2(px*.5+.5,pz*.5+.5) if height>=.99 else Vector2(u*2,height))
+			st.add_vertex(Vector3(px*w,height*h,pz*d+px*px*bend))
+			if i*j>0:
+				var v=j*stride+i
+				for k in [v,v-1,v-stride,v-stride,v-1,v-stride-1]:st.add_index(k)
+	st.generate_normals()
+	st.generate_tangents()
+	var ob=box(n,x,y,z,1,1,1,col)
+	ob.mesh=st.commit()
+	return ob
+const PAD=[0,.001,.01,.79,.07,.91,.17,.974,.32,1.,.62,1.,.79,.98,.9,.93,.96,.82,1.,.001]
 func turned(n,x,z,h,thick,c):
-	taper(n,x,h*.49,z,h*.82,thick*.61,thick,c)
-	for k in [0.046,.124,.81,.89,.96]:
-		var size=thick*(.84 if k<.3 else 1.12)
-		box(n,x,k*h,z,2*size,h*.075,2*size,brass if k<.1 or k==.89 else c,2)
-	box(n,x,.22*h,z,thick*1.83,h*.15,thick*1.83,c,1)
+	loft(n,x,0,z,thick,h,thick,c,[0,.02,.01,.85,.05,.94,.09,.76,.11,.61,.135,.58,.16,.67,.19,.93,.232,1.,.275,.92,.31,.78,.33,.6,.35,.72,.38,.65,.43,.56,.61,.65,.72,.79,.76,.94,.785,1.,.81,.87,.84,1.,.89,1.12,1.,1.11],1.,0.,.033)
+	for k in [.069,.344,.801,.867]:
+		ring(n,x,k*h,z,thick*(.77 if k<.4 else 1.04),thick*.083,brass)
 func chair_frame(n):
 	for s in [-1,1]:
 		for z in [-.21,.2]:
@@ -27,11 +52,11 @@ func chair_frame(n):
 		tube(n,Vector3(s*.249,.42,.194),Vector3(s*.264,.994,.302),.021,iron)
 		tube(n,Vector3(s*.25,.39,-.214),Vector3(s*.25,.39,.214),.021,iron)
 	rounded(n,0,.46,0,.694,.073,.591,wood,.034)
-	rounded(n,0,.497,0,.622,.044,.517,skin,.021)
-	rounded(n,0,.94,.289,.715,.274,.081,wood,.039).rotation.x=.133
+	loft(n,0,.481,0,.323,.067,.275,skin,PAD,.42)
+	loft(n,0,.802,.286,.357,.28,.044,wood,PAD,.29,-.083)
 	for s in [-1,1]:
-		pin(n,s*.263,.941,.343,.019)
-		pin(n,s*.263,.859,.329,.014)
+		pin(n,s*.263,.941,.285,.019)
+		pin(n,s*.263,.859,.285,.014)
 func bank_lamp(n):
 	taper(n,0,.04,0,.08,.214,.159,brass)
 	taper(n,0,.106,0,.057,.125,.071,brass)
@@ -41,7 +66,7 @@ func bank_lamp(n):
 		tube(n,Vector3(0,.496,0),Vector3(s*.279,.55,0),.014,brass)
 		tube(n,Vector3(s*.279,.55,0),Vector3(s*.279,.72,0),.014,brass)
 		box(n,s*.286,.718,0,.06,.06,.06,brass,1)
-	rounded(n,0,.706,0,.53,.239,.337,emerald,.109)
+	loft(n,0,.612,0,.293,.239,.179,emerald,[0,.97,.04,1.,.12,.97,.31,.962,.57,.88,.72,.77,.86,.62,.95,.47,1.,.003],.55)
 	rounded(n,0,.624,0,.557,.055,.349,brass,.025)
 	rounded(n,0,.59,0,.507,.052,.305,flame,.02)
 	tube(n,Vector3(.19,.59,.107),Vector3(.19,.294,.107),.004,brass)
@@ -65,13 +90,19 @@ func lens_camera(n):
 	disk(n,0,.341,.807,.583,.037,ebony)
 	for r in [.283,.227,.179]:
 		ring(n,0,.341,.837,r,.008,iron,true)
-	box(n,0,.341,.843,.403,.403,.101,"143653",1)
+	var glass=box(n,0,.341,.843,.403,.403,.101,"143653",1)
+	glass.material_override=glass.material_override.duplicate()
+	glass.material_override.roughness=.08
+	for i in 56:
+		var a=i*TAU/56
+		box(n,.254*sin(a),.341+.254*cos(a),.845,.003,.016 if i%7 else .035,.006,ivory).rotation.z=-a
 	box(n,-.061,.413,.891,.081,.034,.011,"99ceed",1).rotation.z=.47
 	for k in 32:
 		var a=k*PI/16
 		box(n,.335*sin(a),.341+.335*cos(a),.616,.014,.014,.179,ebony).rotation.z=-a
 func receiver(n,radio):
-	rounded(n,0,.31,0,1.386,.806,.592,skin,.092)
+	loft(n,0,-.09,0,.701,.81,.302,skin,PAD,.21)
+	for j in 28:box(n,-.54+j*.04,.721,.018,.018,.008,.169,ebony)
 	rounded(n,0,.317,.291,1.316,.735,.062,nickel,.029)
 	rounded(n,0,.32,.324,1.24,.674,.024,"252928",.009)
 	for s in [-1,1]:
@@ -128,8 +159,11 @@ func bench_trim(n):
 	for side in [-1,1]:
 		var x=side*1.217
 		tube(n,Vector3(x,.35,-.325),Vector3(x,1.58,-.325),.038,iron)
-		tube(n,Vector3(x,.73,.197),Vector3(x,1.02,.197),.042,iron)
-		tube(n,Vector3(x,1.02,.197),Vector3(x,1.02,-.3),.039,iron)
+		for j in 24:
+			var a=j*PI/24
+			var b=(j+1)*PI/24
+			tube(n,Vector3(x,.755+.303*sin(a),-.055+.277*cos(a)),Vector3(x,.755+.303*sin(b),-.055+.277*cos(b)),.029,brass)
+		loft(n,x,.997,-.061,.064,.079,.231,skin,PAD,.5)
 		box(n,x,1.02,.19,.09,.09,.09,brass,1)
 		for i in 5:pin(n,side*.91,1+i*.145,-.309,.016)
 func thermos(n,x,y,z):
@@ -150,3 +184,4 @@ func prop(b,s):
 		box(slide,0,.5,0,1.2,1.2,.16,brass)
 		box(slide,0,.5,.09,1.06,1.06,.08,"99deea")
 		for j in 2:box(slide,.15+j*.17,.65,.15,.05,.58,.02,paper).rotation.z=-.43
+

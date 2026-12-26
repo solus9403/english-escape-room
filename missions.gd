@@ -47,13 +47,13 @@ func inspect(i):
 		sequence=[]
 		selected=-1
 		match r:
-			0:lost()
+			0:identify()
 			1:
 				dial=1
 				minute=0
 				clockface()
 			2:records()
-			3:reset_map()
+			3:trail()
 			4:archive()
 	elif d.stage==0:
 		page("05    /    LOCKED")
@@ -82,7 +82,10 @@ func read(k,show_text):
 		var h=row()
 		btn("다시 듣기",play.bind(a),h,gold)
 		btn("대본 보기",read.bind(k,true),h)
-	if show_text:label(c.notes[a][b],24 if b==2 else 34)
+	if b!=2 or a in [2,4]:
+		card_image(row(),a,b,218)
+	if show_text:label(c.notes[a][b],22 if b==2 else 29)
+	if a==r:label(c.leads[a][b],19,gold)
 	var h=row()
 	btn("기록장",journal,h)
 	if a==0 and b==2:btn("사진 확대",portrait_list,h)
@@ -100,6 +103,10 @@ func journal():
 	sfx("book")
 	page("FIELD NOTES     /     단서 기록장")
 	label(c.goals[r],21,mint)
+	var strip=row()
+	for k in 3:
+		var photo=card_image(strip,r,k,116)
+		if r*3+k not in d.found:photo.modulate=Color(.26,.3,.4)
 	for a in range(r+1):
 		var h=row()
 		label("%02d"%(a+1),20,gold,h)
@@ -113,11 +120,12 @@ func bag():
 	page("INVENTORY    /    열쇠 %d · 4"%d.keys.size())
 	for j in d.keys:
 		var h=row()
+		card_image(h,j,[0,3,4,0][j],96)
 		label("%s KEY     /     %s"%[c.keys[j],c.codes[d.seed][j]],26,gold,h)
 		if j==r and d.stage==2:btn("출구에 사용",use_key,h,mint)
 	btn("수집한 자료",journal)
 func use_key():
-	if p.target()!=5 and p.position.distance_to(room.door.position)>3:
+	if p.target()!=5 and p.position.distance_to(room.door.global_position)>3:
 		page("출구 가까이에서 사용하세요.")
 		return
 	if r in d.keys and d.stage==2:advance(3)
@@ -131,7 +139,8 @@ func wrong():
 	if not d.school:d.mistakes+=1
 	sfx(10)
 	page("LOCKED    /    기록이 일치하지 않습니다.")
-	label("단서를 다시 비교한 뒤 장치를 조사하세요.",23)
+	label(["나라와 첫 글자만으로 부족합니다. 머리와 옷을 함께 보세요.","시계는 귀가 시각, 은신처는 같은 과목과 시각의 행입니다.","오전과 오후가 맞아도 음식이나 증상이 다를 수 있습니다.","취미와 계획이 모두 맞는 사람의 길을 따라가세요.","첫 칸, 마지막 칸, 이웃한 두 칸을 차례로 고정하세요."][r],20)
+	if d.stage<2:btn("장치 다시 조작",inspect.bind(3+d.stage),null,gold)
 	btn("기록장",journal)
 func check(ok,next):
 	if not gate():return
@@ -144,6 +153,10 @@ func advance(n):
 		if r==0:room.reveal()
 		if r==1:room.open_annex()
 		page("04   /   UNLOCKED")
+		var steps=row()
+		card_image(steps,r,3,186)
+		label("  →  ",32,mint,steps)
+		card_image(steps,r,4,186)
 		label(["서랍이 열렸습니다. 05에서 열쇠를 꺼내세요.","뒤쪽에 열린 통로로 들어가 05에서 방과 물건을 찾으세요.","05 가방에 진짜 기록의 숫자를 입력하세요.","05 보물 상자에 목적지를 표시하세요.","05에 열쇠를 순서대로 꽂으세요."][r],22)
 	elif n==2:
 		if r in [2,3]:sfx("bolt")
@@ -159,16 +172,19 @@ func advance(n):
 		resume()
 	Save.write(d)
 func collect():
+	call("prepare_next")
 	if r not in d.keys:d.keys.append(r)
 	d.stage=2
 	sfx(4)
 	page("KEY FOUND")
+	card_image(row(),r,[0,3,4,0][r],210)
+	label(c.handoff[r],21,mint)
 	label("%s KEY      /      %s"%[c.keys[r],c.codes[d.seed][r]],42,gold)
 	label("출구를 조사하고 열쇠를 사용하세요.",22)
 	Save.write(d)
 func lost():
 	page("Lost & Found    /    요원의 소지품을 가져가세요")
-	label("Whose item is this?",27,mint)
+	label("Whose item is this?     /     "+c.agent[0],27,mint)
 	var h
 	for j in 8:
 		if j%2==0:h=row()
@@ -218,7 +234,7 @@ func records():
 	for a in ["Movie","Tennis","Boat"]:
 		if a not in sequence:btn(a,append_photo.bind(a),h)
 	btn("초기화",inspect.bind(3),h)
-	if sequence.size()==2:btn("순서 확정",check.bind(sequence==c.trip.slice(0,2),1),null,gold)
+	if sequence.size()==2:btn("순서 확정",match_record,null,gold)
 func append_photo(a):
 	sfx("slip")
 	if sequence.size()>=2:return
@@ -228,6 +244,10 @@ func keypad(v):
 	typed=v
 	sfx(6)
 	page("PIN    /    "+("EXIT" if r==4 else "Suitcase"))
+	if r==4:
+		var tray=row()
+		for j in c.order:card_image(tray,j,[0,3,4,0][j],94)
+		btn("열쇠 숫자 대조",bag)
 	label(typed+"—".repeat((4 if r==4 else 1)-typed.length()),36,gold)
 	for j in 3:
 		var h=row()
@@ -248,7 +268,7 @@ func location():
 	return [Vector2i(-1,1),Vector2i(1,1),Vector2i(1,2),Vector2i(-1,2)].find(pos)
 func town():
 	page("Town map    /    북쪽을 보고 출발합니다")
-	label("한 칸 = one block     •     회전한 다음 한 칸 더 이동하세요.",21,mint)
+	label(c.people[c.route]+"    /    "+c.paths[c.route]+"    /    Then go one block.",21,mint)
 	for y in [2,1,0]:
 		var h=row()
 		for x in [-1,0,1]:
@@ -287,7 +307,18 @@ func pick(i,k):
 	archive()
 func slots():
 	page("Key slots    /    열쇠를 순서대로 꽂으세요")
-	label("   →   ".join(sequence.map(func(i):return c.keys[i])) if sequence else "1     2     3     4",24,gold)
+	var tray=row()
+	for k in 4:
+		var col=VBoxContainer.new()
+		tray.add_child(col)
+		if k<sequence.size():
+			var j=sequence[k]
+			card_image(col,j,[0,3,4,0][j])
+			label(c.keys[j],17,gold,col)
+		else:
+			var slot=label(str(k+1),27,white,col)
+			slot.custom_minimum_size=Vector2(144,90)
+			slot.add_theme_stylebox_override("normal",style("182d42"))
 	var h=row()
 	for i in d.keys:
 		if i not in sequence:btn(c.keys[i],insert_key.bind(i),h)
@@ -323,3 +354,45 @@ func portrait(a):
 		board.draw_arc(x+Vector2(0,20),25,.4,2.74,20,Color(ink),4))
 	label(a[2]+" hair   /   "+a[3]+" T-shirt")
 	btn("사진 목록",portrait_list)
+	if r==0 and found_count()==3 and d.stage==0:btn("요원 지목으로 돌아가기",identify)
+
+func identify():
+	page("01     /     요원 지목")
+	var proofs=row()
+	for j in 3:card_image(proofs,0,j,144)
+	label(c.notes[0][1],21,mint)
+	for i in 2:
+		var h=row()
+		for j in 4:
+			var person=c.agents[[5,3,1,7,2,6,4,0][4*i+j]]
+			var col=VBoxContainer.new()
+			h.add_child(col)
+			label(person[1]+"  ·  "+person[3],16,white,col).custom_minimum_size.x=150
+			btn(person[0],suspect.bind(person),col)
+	btn("녹음 다시 듣기",play.bind(0))
+	btn("여권 사진 대조",portrait_list)
+func suspect(person):
+	if person==c.agent:
+		sfx("click")
+		lost()
+	else:wrong()
+func trail():
+	page("04     /     필름의 주인")
+	label(c.notes[3][0]+"     "+c.notes[3][1],20,mint)
+	for j in 4:
+		var h=row()
+		card_image(h,3,2,85)
+		btn(c.people[j]+"    /    "+"   ·   ".join(c.rows[j]),pick_guide.bind(j),h)
+func pick_guide(j):
+	if j==c.route:reset_map()
+	else:wrong()
+func match_record():
+	if sequence!=c.trip.slice(0,2):
+		wrong()
+		return
+	page("03     /     위조되지 않은 승차 기록을 고르세요")
+	var h=row()
+	for j in 3:card_image(h,2,j)
+	label("AM   →   PM           /           ORDER           /           CLINIC           /           PIN",17,mint)
+	for a in c.trip_rows:btn("%s → %s     /     %s     /     %s     /     %s"%a,check.bind(a.slice(0,4)==c.trip.slice(0,4),1))
+	btn("기록장",journal)
