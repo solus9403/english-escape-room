@@ -1,4 +1,4 @@
-extends "res://room.gd"
+extends "res://fixtures.gd"
 func design(r):
 	match r:
 		0:agency()
@@ -9,24 +9,37 @@ func design(r):
 func desk(n,w,d,h=1,metal=false):
 	for x in [-1,1]:
 		for z in [-1,1]:
-			box(n,x*(w/2-.096),h/2,z*(d/2-.09),.084,h,.084,iron if metal else wood)
-	slab(n,0,h-.065,0,w,.13,d,"alloy" if metal else "oak")
-	box(n,0,h-.18,d/2-.085,w-.14,.135,.068,iron if metal else wood)
+			var px=x*(w/2-.096)
+			var pz=z*(d/2-.09)
+			if index==1 or metal:
+				tube(n,Vector3(px,.025,pz),Vector3(px,h-.06,pz),.032,iron)
+				box(n,px,.043,pz,.085,.083,.085,ebony,2)
+			else:turned(n,px,pz,h,.071,wood)
+	rounded(n,0,h-.046,0,w,.092,d,wood,.039)
+	rounded(n,0,h-.093,0,w-.028,.024,d-.032,brass if index!=1 else iron,.009)
+	rounded(n,0,h-.137,0,w-.104,.085,d-.078,wood,.024)
+	if index==1:
+		box(n,0,h-.29,0,w-.19,.036,d-.116,iron)
+		box(n,0,h-.214,-d*.37,w-.2,.14,.03,iron)
 func sheets(n,x,y,z):
 	for k in 3:
 		var a=group(n,x,y+k*.013,z,k*.17)
 		box(a,0,0,0,.42,.009,.55,paper)
 		for i in 5:box(a,0,.007,-.16+i*.06,.31,.004,.009,navy)
-func suitcase(n,x,y,z,col,lid=false):
-	var k=group(n,x,y,z)
-	box(k,0,.26,0,1.41,.52,.84,col)
+func suitcase(n,px,py,pz,col,lid=false):
+	var k=group(n,px,py,pz)
+	rounded(k,0,.26,0,1.41,.52,.84,skin if index==2 else col,.097)
+	for x in [-1,1]:
+		for y in [.068,.435]:
+			rounded(k,x*.621,y,.366,.159,.119,.121,brass,.045)
+			pin(k,x*.62,y,.434)
+	pull(k,0,.279,.436,.405)
 	for a in [-1,1]:
 		box(k,a*.47,.26,0,.085,.535,.864,wood)
 		box(k,a*.47,.43,.445,.139,.13,.05,brass)
-		box(k,a*.204,.275,.472,.034,.051,.16,brass)
-	box(k,0,.27,.54,.438,.073,.057,navy)
+		pin(k,a*.47,.427,.478,.019)
 	var top=group(k,0,.52,-.42)
-	box(top,0,.082,.42,1.43,.165,.85,col)
+	rounded(top,0,.082,.42,1.43,.165,.85,skin if index==2 else col,.076)
 	box(top,0,.018,.42,1.451,.038,.87,brass)
 	for a in [-1,1]:box(top,a*.47,.1,.42,.088,.159,.86,wood)
 	if lid:slide=top
@@ -37,7 +50,9 @@ func archive_drawers(n,w,rows,col):
 		box(n,0,y,.43,w-.066,.322,.061,col)
 		box(n,0,y+.04,.47,.39,.106,.032,brass)
 		box(n,0,y+.04,.49,.32,.066,.012,paper)
-		box(n,0,y-.064,.526,.23,.032,.085,iron)
+		pull(n,0,y-.065,.48,.254)
+		for side in [-1,1]:pin(n,side*.174,y+.04,.49,.01)
+		sign3(n,"FILE     %02d"%(j+1),0,y+.04,.498,.0011).modulate=Color(ebony)
 func window(n,x,y,z,w,h,mountain=false):
 	box(n,x,y,z,w+.17,h+.19,.12,wood)
 	if mountain:slab(n,x,y,z+.075,w,h,.04,"range")
@@ -56,7 +71,9 @@ func agency():
 		for z in [-4,0,4]:box(self,0,4.26,z,10,.25,.29,wood)
 	for z in [-2.9,1.4]:
 		box(self,0,3.95,z,.038,.92,.038,brass)
-		box(self,0,3.53,z,1.13,.22,1.13,"235444",2)
+		taper(self,0,3.59,z,.344,.57,.164,"235444")
+		box(self,0,3.789,z,.293,.106,.293,brass,2)
+		ring(self,0,3.418,z,.572,.018,brass)
 		box(self,0,3.405,z,1.15,.04,1.15,brass,2)
 		box(self,0,3.35,z,.93,.13,.93,flame,1)
 		aura(self,Vector3(0,3.26,z),2.4,"ffb960",.38)
@@ -77,7 +94,7 @@ func agency():
 	var wall=stop(1,-2.15,-1.4,3.76,.48,.53,2.84)
 	for a in [-1,1]:box(wall,a*1.62,1.33,0,.08,2.66,.1,iron)
 	box(wall,0,1.77,0,3.78,1.93,.15,wood)
-	box(wall,0,1.77,.087,3.63,1.81,.044,"975935")
+	slab(wall,0,1.77,.087,3.63,1.81,.044,"cork",2,1)
 	var last=Vector3.ZERO
 	for j in 8:
 		var x=-1.3+(j%4)*.85
@@ -86,9 +103,18 @@ func agency():
 		k.rotation.z=.14*sin(j*4.3)
 		box(k,0,0,0,.52,.65,.026,paper)
 		if j in [0,2,5,7]:
-			box(k,0,.06,.024,.435,.44,.022,navy)
-			box(k,0,.1,.056,.18,.214,.042,ivory,1)
-			box(k,0,-.073,.06,.31,.173,.053,iron,1)
+			var photo=MeshInstance3D.new()
+			k.add_child(photo)
+			photo.mesh=QuadMesh.new()
+			photo.mesh.size=Vector2(.452,.454)
+			photo.position=Vector3(0,.052,.022)
+			var em=StandardMaterial3D.new()
+			em.albedo_texture=preload("res://assets/evidence.jpg")
+			var cell=[0,2,5,7].find(j)
+			em.uv1_scale=Vector3(.483,.483,1)
+			em.uv1_offset=Vector3((cell%2)*.5+.008,int(cell/2)*.5+.008,0)
+			em.roughness=.57
+			photo.material_override=em
 		else:
 			for i in 6:box(k,0,.18-i*.073,.028,.39,.013,.02,navy)
 		sign3(k,"E  -  0"+str(j+1),0,-.246,.044,.0015)
@@ -117,15 +143,12 @@ func agency():
 	archive_drawers(drawer,2.48,2,wood)
 	slide=group(drawer,0,.84,.45)
 	box(slide,0,0,0,2.5,.27,.29,wood)
-	box(slide,0,0,.18,.4,.068,.081,brass)
+	pull(slide,0,0,.155,.416)
 	tag(drawer,4,1.19,.37)
 	sheets(drawer,.91,1.03,0)
 	for n in [drawer,b]:
 		var light=group(n,-.98,1,0)
-		box(light,0,.31,0,.045,.62,.045,brass,2)
-		box(light,0,.035,0,.39,.07,.39,brass,2)
-		box(light,0,.64,0,.54,.26,.32,"207754",1)
-		box(light,0,.57,0,.46,.086,.31,flame,1)
+		bank_lamp(light)
 		lamp(light.global_position+Vector3(0,.44,.13),1.74,.96,"ffbe61")
 	sign3(self,"INVESTIGATIONS    /    12",0,3.48,-5.18,.0047)
 	for j in 4:archive_drawers(group(post(-4+j*.95,-4.69,.94,.84,2.5),0,0,0),.92,7,iron)
@@ -147,16 +170,14 @@ func school():
 			desk(seat,1.65,.85,.89)
 			contact(side*1.69,z+.07,1.72,1.81)
 			var chair=group(seat,0,0,.71)
-			desk(chair,.69,.57,.48)
-			for x in [-.29,.29]:box(chair,x,.71,.22,.046,.85,.04,iron)
-			box(chair,0,1,.22,.7,.329,.08,wood)
+			chair_frame(chair)
+			study_tools(seat,row)
 			if active:
 				sheets(seat,0,.95,0)
 				tag(seat,1,1.32,.25,.0036)
 				lamp(Vector3(-1.68,1.63,2.02),1.6,.61,"ffce7f")
 			else:
-				box(seat,.18,.955,0,.55,.115,.38,paper)
-				box(seat,.18,1.02,0,.58,.026,.39,[cloth,navy,accent][row])
+				field_book(seat,.157,.89,.019,.14*(row-1)*side,[cloth,navy,accent][row])
 	var board=stop(0,-3,-5,3.68,.38)
 	box(board,0,1.87,0,3.61,1.98,.14,wood)
 	box(board,0,1.87,.09,3.44,1.81,.068,"173932")
@@ -176,8 +197,12 @@ func school():
 	var clock=stop(3,2.94,-5,2,.59,0,3.34)
 	disk(clock,0,2.41,.07,1.85,.22,wood)
 	disk(clock,0,2.41,.2,1.68,.068,paper)
+	ring(clock,0,2.41,.247,.836,.036,brass,true)
+	ring(clock,0,2.41,.243,.504,.008,wood,true)
+	disk(clock,0,2.41,.337,.12,.052,brass)
 	for j in 12:
 		var a=j*PI/6
+		sign3(clock,str(j if j else 12),.608*sin(a),2.41+.608*cos(a),.26,.0025).modulate=Color(ebony)
 		box(clock,.736*sin(a),2.41+.736*cos(a),.26,.047,.116,.026,navy).rotation.z=-a
 	for j in 2:
 		var pivot=group(clock,0,2.41,.293+.03*j)
@@ -267,9 +292,10 @@ func terminal():
 	for j in 5:
 		box(bench,0,.74,-.35+.159*j,2.64,.11,.14,wood)
 		box(bench,0,1+j*.145,-.36,2.62,.132,.086,wood)
-	box(bench,0,.869,.07,.8,.14,.52,cloth)
-	box(bench,0,.948,.07,.73,.047,.47,ivory)
-	sheets(bench,0,.98,.04)
+	bench_trim(bench)
+	field_book(bench,0,.801,.041,-.17,skin)
+	sheets(bench,0,.914,.04)
+	thermos(bench,.87,.802,.083)
 	tag(bench,0,1.77,-.29)
 	var cafe=stop(1,4.15,2.69,3.58,1.54,-PI/2)
 	slab(cafe,0,.56,0,3.58,1.12,1.47,"brick")
@@ -277,9 +303,13 @@ func terminal():
 	box(cafe,0,2.32,-.69,3.69,2.65,.09,navy)
 	for j in 11:box(cafe,-1.64+.332*j,3.25,.1,.33,.15,1.74,cloth if j%2 else ivory).rotation.x=.19
 	sign3(cafe,"C A F É    /    24 H",0,2.65,-.583,.006)
-	for i in 5:
-		box(cafe,-1.22+i*.29,1.37,.3,.213,.35,.213,ivory,2)
-		box(cafe,-1.22+i*.29,1.55,.3,.22,.035,.22,cloth,2)
+	for i in 5:thermos(cafe,-1.22+i*.29,1.205,.3)
+	for j in 7:
+		var bottle=group(cafe,-1.31+j*.426,1.206,-.422)
+		taper(bottle,0,.205,0,.41,.103,.112,[emerald,cloth,navy][j%3])
+		taper(bottle,0,.461,0,.107,.112,.038,[emerald,cloth,navy][j%3])
+		box(bottle,0,.556,0,.083,.13,.083,brass,2)
+		box(bottle,0,.244,0,.223,.167,.223,ivory,2)
 	box(cafe,.82,1.43,.16,.69,.42,.691,iron)
 	box(cafe,.82,1.782,.06,.57,.29,.19,navy)
 	sign3(cafe,"$  8.50",.82,1.79,.168,.0022)
@@ -316,7 +346,12 @@ func terminal():
 func tripod(n,h):
 	for j in 3:
 		var a=TAU*j/3
-		rod(n,Vector3(0,h,0),Vector3(.58*cos(a),0,.58*sin(a)),.056,brass)
+		var toe=Vector3(.58*cos(a),0,.58*sin(a))
+		var pivot=Vector3(0,h,0)
+		tube(n,pivot,toe,.023,brass)
+		tube(n,pivot,pivot.lerp(toe,.56),.038,ebony)
+		tube(n,pivot.lerp(toe,.48),pivot.lerp(toe,.54),.046,nickel)
+		tube(n,pivot.lerp(toe,.95),toe,.036,ebony)
 	box(n,0,h,0,.31,.16,.31,iron,2)
 func outpost():
 	# Timber ribs and panoramic mountain glass, around a survey island.
@@ -334,7 +369,10 @@ func outpost():
 		var start=Vector3(4.69*sin(a),4.68,4.69*cos(a))
 		rod(self,start,Vector3(0,6.1,0),.208,wood)
 		box(wall,1.95,2.31,.21,.213,4.62,.264,wood)
-		box(wall,1.95,2.98,.412,.19,.59,.174,flame)
+		box(wall,1.95,2.98,.412,.19,.59,.174,flame,2)
+		for y in [2.682,3.278]:
+			box(wall,1.95,y,.412,.246,.083,.246,brass,2)
+		for x in [-.086,.086]:box(wall,1.95+x,2.98,.466,.018,.59,.018,iron,2)
 		aura(wall,Vector3(1.95,2.98,.51),1.62,"ffbc64",.48)
 	for j in 3:ring(self,0,4.64+j*.44,0,4.8-j*1.43,.073,wood)
 	box(self,0,6.14,0,15,.1,15,"142034",2)
@@ -344,7 +382,10 @@ func outpost():
 	box(self,0,.021,0,4.3,.036,4.3,"23544c",2)
 	for j in [1.36,1.87,2.06]:ring(self,0,.054,0,j,.017,brass)
 	var map=stop(3,0,0,2.48,2.43)
-	box(map,0,.55,0,1.39,1.1,1.39,wood,2)
+	turned(map,0,0,1.07,.47,wood)
+	taper(map,0,.142,0,.176,.94,.669,wood)
+	taper(map,0,.895,0,.242,.658,1.19,wood)
+	for y in [.112,.236,.813,1.045]:ring(map,0,y,0,.846 if y<.16 else .667 if y<1 else 1.391,.022,brass)
 	box(map,0,1.07,0,2.83,.15,2.83,wood,2)
 	ring(map,0,1.16,0,1.36,.043,brass)
 	slab(map,0,1.169,0,2.16,.036,1.32,"survey")
@@ -356,13 +397,7 @@ func outpost():
 	tripod(cam,1.18)
 	var body=group(cam,0,1.32,0)
 	body.scale=Vector3.ONE*.81
-	box(body,0,.34,0,1.41,.71,.53,navy)
-	box(body,0,.63,0,.54,.33,.51,iron)
-	box(body,.42,.77,0,.21,.167,.21,brass,2)
-	disk(body,0,.32,.43,.66,.55,iron)
-	disk(body,0,.32,.73,.54,.08,navy)
-	disk(body,0,.32,.79,.34,.043,"174665")
-	disk(body,-.08,.409,.822,.071,.022,ice)
+	lens_camera(body)
 	tag(cam,0,.94,.31,.00335)
 	var plan=stop(1,2.32,2.86,2.05,1.12,-.58)
 	desk(plan,2.22,1.17)
@@ -422,6 +457,13 @@ func vault():
 	box(core,0,.59,0,1.97,1.18,1.97,navy,2)
 	for y in [.12,.29,1.12,3.52,3.69]:ring(core,0,y,0,.93,.047,ice if y==1.12 else iron)
 	box(core,0,4.27,0,1.82,1.28,1.82,navy,2)
+	for j in 24:
+		var a=j*TAU/24
+		var k=group(core,0,0,0,a)
+		box(k,0,.684,.989,.091,.595,.038,iron)
+		box(k,0,.85,1.011,.029,.213,.014,ice if j%3==0 else navy)
+		pin(k,0,.467,1.016,.021)
+	for y in [.345,1.068,3.75,3.96]:ring(core,0,y,0,.98,.044,nickel)
 	var atom=group(core,0,2.35,0)
 	motion.append(atom)
 	for j in 3:
@@ -440,6 +482,7 @@ func vault():
 		screen.rotation.x=-.32
 		box(screen,0,0,0,1.44,1.06,.249,iron)
 		box(screen,0,0,.147,1.29,.924,.063,navy)
+		vault_console(screen,id)
 		if id==4:
 			for k in 4:
 				slot_lights.append(box(screen,-.45+k*.3,0,.194,.186,.5,.056,iron))
@@ -451,3 +494,4 @@ func vault():
 		lamp(panel.to_global(Vector3(0,2.65,.79)),3.97,1.6,"718bff" if j%2 else "36c3e8")
 	lamp(Vector3(0,2.32,0),4,1.86,"4efbff")
 	sign3(self,"VAULT   /   12",0,3.65,-5.03,.006)
+

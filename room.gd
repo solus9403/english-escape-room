@@ -5,6 +5,8 @@ const paper="fff0ce"
 const wood="9d593e"
 const accents=["1b7677","40579b","973d39","376445","664492"]
 var index=0
+var workshop=preload('joinery.gd').new()
+var economical=false
 var data
 var locks=[]
 var motion=[]
@@ -20,8 +22,10 @@ const iron="394456"
 const ivory="dec698"
 const cloth="6d2730"
 const tile="stone"
-const surfaces=["brick","lime","stone","alloy","oak"]
+const surfaces=["cork","kiln","brick","lime","stone","alloy","oak"]
 func finish(mesh,key,u,v):
+	if key=="range":key="alpine"
+	if key=="brick":key="kiln"
 	var id=str([key,u,v])
 	if not terrain.has(id):
 		var mat=StandardMaterial3D.new()
@@ -33,7 +37,7 @@ func finish(mesh,key,u,v):
 			mat.normal_scale=.82
 			mat.roughness={"oak":.63,"alloy":.37,"stone":.35}.get(key,.8)
 			if key=="alloy":mat.metallic=.46
-		elif key=="range":mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		elif key=="alpine":mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.uv1_scale=Vector3(u,v,1)
 		terrain[id]=mat
 	mesh.material_override=terrain[id]
@@ -142,6 +146,7 @@ var slide
 var door
 var accent
 var materials={}
+static var shared_sky:Sky
 var stations=[]
 var opened=false
 var annex
@@ -153,8 +158,8 @@ func part(parent,pos,size,col,kind=0):
 		m.mesh=BoxMesh.new()
 	elif kind==1:
 		m.mesh=SphereMesh.new()
-		m.mesh.radial_segments=10
-		m.mesh.rings=5
+		m.mesh.radial_segments=32
+		m.mesh.rings=16
 	else:
 		m.mesh=CylinderMesh.new()
 		m.mesh.radial_segments=32
@@ -167,14 +172,36 @@ func part(parent,pos,size,col,kind=0):
 		if col in [iron,brass,navy]:
 			mat.metallic=.32
 			mat.roughness=.34
-		if col in [wood,"dc995c","bc7e53","c88c61","b87950"]:
-			mat.albedo_texture=preload("res://assets/walnut.png")
-			mat.roughness=.6
-			if col!=wood and col!="dc995c":mat.uv1_scale=Vector3(4,1,1)
-		elif col in [navy,accent,brass,iron]:
-			mat.albedo_texture=preload("res://assets/brushed.png")
-			mat.roughness=.49
-			mat.metallic=.22 if col==brass else .08
+		if col in [wood,brass,iron,navy,accent,"hide","b6afa0","3e544e","305672","6d2730","1c1b1a"]:
+			var texture="gunmetal"
+			mat.albedo_color=Color.from_string(col,Color.WHITE).lightened(.145)
+			mat.roughness=.38
+			mat.metallic=.36
+			if col==wood:
+				texture="rosewood"
+				mat.albedo_color=Color("fff7e2")
+				mat.roughness=.435
+				mat.metallic=0.
+			elif col=="hide" or col=="6d2730":
+				texture="hide"
+				mat.roughness=.66
+				mat.metallic=0.
+				mat.albedo_color=Color.WHITE if col=="hide" else Color("bc5049")
+			elif col==brass:
+				texture="patina"
+				mat.albedo_color=Color.WHITE
+				mat.roughness=.29
+				mat.metallic=.57
+			elif col==iron:mat.albedo_color=Color("8396ac")
+			elif col=="b6afa0":mat.albedo_color=Color.WHITE
+			mat.albedo_texture=load("res://assets/"+texture+".jpg")
+			mat.normal_enabled=not economical
+			mat.normal_texture=load("res://assets/"+texture+"_n.jpg")
+			mat.normal_scale=.51
+			mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		elif col in ["143653","106455","235444"]:
+			mat.roughness=.135
+			mat.metallic=.39
 		elif col=="354266":
 			mat.albedo_texture=preload("res://assets/damask.png")
 			mat.uv1_scale=Vector3(5,3,1)
@@ -184,7 +211,7 @@ func part(parent,pos,size,col,kind=0):
 			mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		elif col=="city":
 			mat.albedo_color=Color.WHITE
-			mat.albedo_texture=preload("res://assets/skyline.png")
+			mat.albedo_texture=preload("res://assets/citynight.jpg")
 			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		elif col in ["ffdfa0","65fcdc","ff8752"]:
 			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -193,6 +220,20 @@ func part(parent,pos,size,col,kind=0):
 	parent.add_child(m)
 	m.position=pos
 	return m
+func rounded(p,x,y,z,w,h,d,c,r):
+	var m=box(p,x,y,z,w,h,d,c)
+	m.set_meta("round",r)
+	return m
+func tube(n,a,b,r,col):
+	var axis=b-a
+	var ob=part(n,(a+b)*.5,Vector3(2*r,axis.length(),2*r),col,2)
+	ob.quaternion=Quaternion(Vector3.UP,axis.normalized())
+	return ob
+func taper(n,x,y,z,h,bottom,top,col):
+	var ob=box(n,x,y,z,1,h,1,col,2)
+	ob.mesh.top_radius=top
+	ob.mesh.bottom_radius=bottom
+	return ob
 func box(p,x,y,z,w,h,d,c,k=0):
 	return part(p,Vector3(x,y,z),Vector3(w,h,d),c,k)
 func solid(pos,size,id=-1):
@@ -217,6 +258,7 @@ func sign3(p,s,x,y,z,scale_px=0.006):
 	return t
 func build(c,r,low):
 	data=c
+	economical=low
 	index=r
 	stations.resize(5)
 	accent=accents[r]
@@ -226,7 +268,17 @@ func build(c,r,low):
 	env.environment.background_color=Color("071328")
 	env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color=Color("91a8ef")
-	env.environment.ambient_light_energy=.27
+	env.environment.ambient_light_energy=.31
+	if shared_sky==null:
+		shared_sky=Sky.new()
+		var skylight=ProceduralSkyMaterial.new()
+		skylight.sky_top_color=Color("273957")
+		skylight.sky_horizon_color=Color("948376")
+		skylight.ground_horizon_color=Color("4b4545")
+		skylight.ground_bottom_color=Color("191522")
+		shared_sky.sky_material=skylight
+	env.environment.sky=shared_sky
+	env.environment.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	add_child(env)
 	var sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-56,-34,0)
@@ -283,20 +335,6 @@ func shell(r):
 	box(door,0,.12,.395,1.03,.42,.052,navy)
 	sign3(door,"EXIT",0,.12,.43,.0064)
 	lamp(Vector3(0,2.42,-4.35),3.55,1.25,"78e6ff")
-func prop(b,s):
-	if s in ["Recorder","Clinic radio"]:
-		box(b,0,.31,0,1.39,.8,.59,navy)
-		box(b,0,.33,.3,1.3,.63,.06,"d56a42")
-		for x in [-.32,.32]:
-			box(b,x,.36,.36,.48,.48,.09,navy,1)
-			box(b,x,.36,.42,.24,.24,.04,paper,1)
-		box(b,0,.75,0,.8,.12,.22,brass)
-	elif s=="Hideout":
-		slide=Node3D.new()
-		b.add_child(slide)
-		box(slide,0,.5,0,1.2,1.2,.16,brass)
-		box(slide,0,.5,.09,1.06,1.06,.08,"99deea")
-		for j in 2:box(slide,.15+j*.17,.65,.15,.05,.58,.02,paper).rotation.z=-.43
 func lamp(at,radius,power,tint):
 	var light=OmniLight3D.new()
 	light.position=at
@@ -304,7 +342,7 @@ func lamp(at,radius,power,tint):
 	light.omni_attenuation=.82
 	light.light_energy=power
 	light.light_color=Color(tint)
-	light.light_specular=.48
+	light.light_specular=.82
 	add_child(light)
 func aura(parent,at,width,tint,strength):
 	var glow=MeshInstance3D.new()
@@ -328,20 +366,26 @@ func merge_fixtures():
 	var groups={}
 	var movable=[door,annex,slide,globe]+motion+clock_hands+reels+slot_lights+locks
 	for m in find_children("*","MeshInstance3D",true,false):
-		if not (m.mesh is BoxMesh) or m.cast_shadow==0:continue
+		if m.cast_shadow==0:continue
+		if m.mesh is BoxMesh:
+			if not economical:workshop.finish(m)
+		elif not (m.mesh is CylinderMesh or m.mesh is SphereMesh):continue
 		var node=m
 		while node!=self and node not in movable:node=node.get_parent()
 		if node!=self:continue
 		var mat=m.material_override
-		if not groups.has(mat):groups[mat]=[]
-		groups[mat].append(m)
-	for mat in groups:
-		var parts=groups[mat]
-		if parts.size()<5:continue
+		var key=[mat,m.mesh if m.mesh is ArrayMesh else m.mesh.get_class()]
+		if m.mesh is CylinderMesh and m.mesh.top_radius!=m.mesh.bottom_radius:continue
+		if not groups.has(key):groups[key]=[]
+		groups[key].append(m)
+	for key in groups:
+		var mat=key[0]
+		var parts=groups[key]
+		if parts.size()<3:continue
 		var batch=MultiMeshInstance3D.new()
 		batch.multimesh=MultiMesh.new()
 		batch.multimesh.transform_format=MultiMesh.TRANSFORM_3D
-		batch.multimesh.mesh=BoxMesh.new()
+		batch.multimesh.mesh=parts[0].mesh
 		batch.multimesh.instance_count=parts.size()
 		batch.material_override=mat
 		add_child(batch)
@@ -349,3 +393,4 @@ func merge_fixtures():
 			batch.multimesh.set_instance_transform(j,global_transform.affine_inverse()*parts[j].global_transform)
 			parts[j].hide()
 			parts[j].queue_free()
+
