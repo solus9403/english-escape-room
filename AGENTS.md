@@ -1,0 +1,1 @@
+Keep this standalone Godot 4.5 project compatible with single-thread web export. Keep scenario data in cases.gd. Test all cases and both modes before release. Never commit credentials, classroom data, PDFs, editor caches or builds. Keep asset notices intact.

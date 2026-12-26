@@ -1,0 +1,9 @@
+.godot/
+build/
+textbooks/
+*.pdf
+*.log
+*.csv
+*.env
+*.exe
+*.pck
