@@ -4,6 +4,8 @@ const Save=preload("save.gd")
 var p=preload("pilot.gd").new()
 var music=AudioStreamPlayer.new()
 var fx=AudioStreamPlayer.new()
+var feet=AudioStreamPlayer.new()
+var stride=0
 var voice=AudioStreamPlayer.new()
 var d
 var r=0
@@ -16,6 +18,17 @@ func resume():
 	paused=false
 	super()
 func sfx(id):
+	if id==0:
+		stride=(stride+1)%2
+		var rug=abs(p.position.x)<1.92 and abs(p.position.z)<4.7
+		id=([0,11] if rug else [12,13])[stride]
+		if not rug and p.position.z< -4.7:id=14
+		feet.stream=load("res://assets/%s.wav"%id)
+		feet.pitch_scale=randf_range(.91,1.06)
+		feet.volume_db=linear_to_db(d.fx*(.56 if rug else .8))
+		feet.play()
+		return
+	fx.pitch_scale=randf_range(.94,1.06) if id in [3,5] else 1.0
 	fx.volume_db=linear_to_db(d.fx)
 	fx.stream=load("res://assets/%s.wav"%id)
 	fx.play()

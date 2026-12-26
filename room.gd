@@ -1,9 +1,9 @@
 extends Node3D
-const navy="172d42"
+const navy="142337"
 const brass="ffbb53"
 const paper="fff0ce"
-const wood="995939"
-const accents=["258d89","577fcc","bb5644","318559","7756a2"]
+const wood="9d593e"
+const accents=["1b7677","40579b","973d39","376445","664492"]
 var objects=[]
 var slide
 var door
@@ -29,8 +29,29 @@ func part(parent,pos,size,col,kind=0):
 	m.scale=size
 	if not materials.has(col):
 		var mat=StandardMaterial3D.new()
-		mat.albedo_color=Color(col)
+		mat.albedo_color=Color.from_string(col,Color.WHITE)
 		mat.roughness=0.85
+		if col in [wood,"dc995c","bc7e53","c88c61","b87950"]:
+			mat.albedo_texture=preload("res://assets/walnut.png")
+			mat.roughness=.6
+			if col!=wood and col!="dc995c":mat.uv1_scale=Vector3(4,1,1)
+		elif col in [navy,accent,brass]:
+			mat.albedo_texture=preload("res://assets/brushed.png")
+			mat.roughness=.49
+			mat.metallic=.22 if col==brass else .08
+		elif col=="354266":
+			mat.albedo_texture=preload("res://assets/damask.png")
+			mat.uv1_scale=Vector3(5,3,1)
+		elif col=="rug":
+			mat.albedo_color=Color.WHITE
+			mat.albedo_texture=preload("res://assets/runner.png")
+			mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		elif col=="city":
+			mat.albedo_color=Color.WHITE
+			mat.albedo_texture=preload("res://assets/skyline.png")
+			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		elif col in ["ffdfa0","65fcdc","ff8752"]:
+			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		materials[col]=mat
 	m.material_override=materials[col]
 	parent.add_child(m)
@@ -63,32 +84,36 @@ func build(c,r,low):
 	var env=WorldEnvironment.new()
 	env.environment=Environment.new()
 	env.environment.background_mode=Environment.BG_COLOR
-	env.environment.background_color=Color("a3e4fc")
+	env.environment.background_color=Color("071328")
 	env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color=Color("fff3e6")
-	env.environment.ambient_light_energy=0.76
+	env.environment.ambient_light_color=Color("91a8ef")
+	env.environment.ambient_light_energy=.34
 	add_child(env)
 	var sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-56,-34,0)
-	sun.light_color=Color("fff1dc")
-	sun.light_energy=.62
+	sun.light_color=Color("96c4ff")
+	sun.light_energy=.19
 	sun.shadow_enabled=not low
 	add_child(sun)
 	for j in 22:
 		box(self,0,-.06,5.25-j*.5,10,.12,.494,["bc7e53","c88c61","b87950"][j%3])
-	box(self,0,4.6,0,10,.2,11,"f1d4a2").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	box(self,0,4.6,0,10,.2,11,"192644").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for z in [-4,0,4]:
 		box(self,0,4.36,z,10,.28,.22,wood)
 		for x in [-2,2]:
 			box(self,x,4,z,.05,.75,.05,navy)
-			box(self,x,3.65,z,.95,.3,.95,brass,2)
-			box(self,x,3.52,z,.83,.24,.83,paper,1)
+			box(self,x,3.73,z,.43,.28,.43,brass,2)
+			box(self,x,3.59,z,.89,.18,.89,navy,2)
+			box(self,x,3.49,z,.95,.05,.95,brass,2)
+			box(self,x,3.41,z,.73,.21,.73,"ffdfa0",1)
+			aura(self,Vector3(x,3.3,z),2.6,"ffad57",.52)
+			if not low or z==0:lamp(Vector3(x,3.1,z),4.35,1.96 if not low else 4.5,"ffb96f")
 	var rug=box(self,0,.016,0,3.95,.03,9.5,navy)
 	box(self,0,.04,0,3.78,.024,9.34,brass)
-	box(self,0,.06,0,3.7,.024,9.26,accent)
-	for z in [-3,-1,1,3]:
+	box(self,0,.06,0,3.7,.024,9.26,"rug")
+	for z in [-4.05,4.05]:
 		for x in [-1,1]:
-			box(self,x*.15,.08,z,.4,.012,.065,paper).rotation.y=-x*.55
+			box(self,x*.15,.08,z,.4,.012,.046,"65fcdc").rotation.y=-x*.55
 	for side in [-1,1]:
 		var wall=solid(Vector3(5.1*side,2,0),Vector3(.2,5,11))
 		wall.rotation.y=-side*PI/2
@@ -133,9 +158,10 @@ func build(c,r,low):
 	decor(back,10)
 	for x in [-3,0,3]:
 		box(back,x,.5,.15,2.6,2.65,.1,wood)
-		for j in [-1,1]:
-			box(back,x+.61*j,.5,.22,1.15,2.38,.08,"92d8ec")
-			box(back,x+.61*j,-.38,.27,1.15,.6,.05,"57928a")
+		box(back,x,.5,.22,2.37,2.38,.08,"city")
+		box(back,x,.5,.32,.07,2.4,.09,navy)
+		box(back,x,.83,.32,2.4,.07,.09,navy)
+		box(back,x,-.73,.34,2.7,.11,.48,wood)
 	box(self,0,3.75,-5.5,2.3,1.6,.24,navy)
 	sign3(self,"ROOM   %02d"%(r+1) if r<4 else "FINAL",0,3.53,-5.32,.007)
 	door=solid(Vector3(0,1.48,-5.42),Vector3(2.1,3,.23),5)
@@ -165,11 +191,17 @@ func build(c,r,low):
 		box(b,0,1.35,-.41,2.42,.49,.12,navy)
 		sign3(b,"%02d   %s"%[i+1,c.sites[r][i]],0,1.35,-.33,.00485)
 		prop(b,c.sites[r][i])
+		details(b,i)
+	night_door()
+	if r==1:lamp(Vector3(0,2.65,7.25),4.7,2.1,"8cbfff")
 	var plaque=box(self,2.87,2,-5.29,3.12,2,.12,navy)
 	sign3(self,"LAB  /  12",2.87,2.38,-5.2,.008)
 	sign3(self,"LESSONS\n"+c.units[r],2.87,1.75,-5.2,.005)
+	for h in [1.12,2.88]:box(self,2.87,h,-5.19,2.94,.035,.04,brass)
+	for j in 7:
+		box(self,2.28+j*.19,1.32,-5.19,.124,.068,.04,"65fcdc" if j<=r else accent)
 func decor(w,l):
-	box(w,0,0,0,l,5,.2,"f5dcb6")
+	box(w,0,0,0,l,5,.2,"354266")
 	box(w,0,-1.26,.12,l,1.55,.1,accent)
 	for h in [-1.9,-.48,1.97]:box(w,0,h,.2,l,.12,.18,wood)
 func prop(b,s):
@@ -224,4 +256,74 @@ func reveal():
 		box(stations[4],-.25,.92,.14,.64,.1,.11,brass)
 		box(stations[4],0,.83,.14,.1,.17,.11,brass)
 func unlock():
+	for strip in locks:strip.material_override=materials["65fcdc"]
 	create_tween().tween_property(door,"position:x",2.3,.85)
+var locks=[]
+func lamp(at,radius,power,tint):
+	var light=OmniLight3D.new()
+	light.position=at
+	light.omni_range=radius
+	light.omni_attenuation=.82
+	light.light_energy=power
+	light.light_color=Color(tint)
+	light.light_specular=.48
+	add_child(light)
+func aura(parent,at,width,tint,strength):
+	var glow=MeshInstance3D.new()
+	glow.mesh=QuadMesh.new()
+	glow.mesh.size=Vector2.ONE*width
+	var mat=StandardMaterial3D.new()
+	mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_texture=preload("res://assets/halo.png")
+	mat.albedo_color=Color(tint)*strength
+	mat.albedo_color.a=1
+	glow.material_override=mat
+	glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(glow)
+	glow.position=at
+func night_door():
+	lamp(Vector3(0,2.6,-4.46),3.8,1.5,"4ae3ee")
+	box(self,0,3.06,-5.11,2.27,.12,.18,navy)
+	box(self,0,3.02,-4.99,1.53,.042,.048,"65fcdc")
+	aura(self,Vector3(0,3,-4.88),2.65,"36eae3",.27)
+	for side in [-1,1]:
+		box(door,.83*side,0,.205,.039,2.59,.04,brass)
+		locks.append(box(self,side*1.07,1.54,-5.12,.044,2.65,.05,"ff8752"))
+		for y in [.27,1.4,2.68]:
+			box(self,side*1.09,y,-5.13,.28,.17,.22,navy)
+			box(self,side*1.09,y,-5,.091,.091,.055,brass,1)
+	for y in [-1.25,-.69,.92,1.25]:box(door,0,y,.21,1.63,.045,.05,brass)
+	for j in 9:box(door,-.47+j*.118,-.97,.23,.058,.29,.045,navy).rotation.z=-.46
+	for side in [-1,1]:
+		for z in [-3.75,0,3.75]:
+			var x=4.72*side
+			box(self,x,3.46,z,.35,.91,.35,brass,2)
+			box(self,x,3.46,z,.37,.75,.37,"ffdfa0",2)
+			aura(self,Vector3(x-side*.29,3.46,z),1.72,"ff9645",.48)
+		for y in [3.94,4.09]:box(self,side*4.58,y,0,.076,.076,10.95,brass)
+func details(b,i):
+	for side in [-1,1]:
+		box(b,side*1.08,-.66,.65,.045,.81,.055,brass)
+		box(b,side*1.106,.58,-.355,.036,1.21,.043,brass)
+		for j in [-1,1]:
+			var x=side*.51
+			var y=-.67+j*.172
+			box(b,x,y,.641,.97,.316,.044,wood)
+			box(b,x,y,.672,.42,.105,.031,brass)
+			box(b,x,y,.692,.29,.054,.02,navy)
+			box(b,x,y-.077,.721,.32,.043,.077,brass)
+		box(b,side*.99,-1.105,.59,.15,.11,.155,brass)
+	box(b,0,1.087,-.32,2.19,.025,.049,"65fcdc")
+	box(b,0,1.632,-.37,2.42,.042,.118,brass)
+	for k in 3:box(b,-.98+k*.096,-.188,.7,.052,.042,.035,"65fcdc" if k<=i else brass)
+	var at=b.to_global(Vector3(0,.85,.59))
+	lamp(at,1.96,.76,"ffd599")
+	for j in 2:
+		var x=.72+j*.22
+		box(b,x,.04,.33,.145,.29,.145,"172638",2)
+		box(b,x,.087,.33,.148,.119,.148,brass,2)
+		box(b,x,.225,.33,.083,.099,.083,"65fcdc",2)
+		aura(b,Vector3(x,.22,.39),.64,"55efe1",.34)

@@ -1,6 +1,6 @@
 extends Node3D
-const ink="102539"
-const gold="ffbf54"
+const ink="0c162a"
+const gold="efbd75"
 const mint="6ce3cd"
 const white="fff6df"
 var ui=CanvasLayer.new()
@@ -45,7 +45,7 @@ func btn(t,cb,parent=null,col="284960",n=22):
 	b.add_theme_font_size_override("font_size",n)
 	for k in ["normal","hover","pressed","focus"]:
 		b.add_theme_stylebox_override(k,style(col if k=="normal" else "adeeda",10,8))
-		b.add_theme_color_override("font_"+("" if k=="normal" else k+"_")+"color",Color(white if k=="normal" and col!="ffbf54" and col!="6ce3cd" else ink))
+		b.add_theme_color_override("font_"+("" if k=="normal" else k+"_")+"color",Color(white if k=="normal" and col!=gold and col!="6ce3cd" else ink))
 	b.focus_mode=Control.FOCUS_NONE
 	b.pressed.connect(cb)
 	(parent if parent else stack).add_child(b)
@@ -73,14 +73,17 @@ func page(t,close=true):
 	var dim=ColorRect.new()
 	panel.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color=Color("0315268a")
+	dim.color=Color("03071670")
 	var center=CenterContainer.new()
 	panel.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var card=PanelContainer.new()
 	center.add_child(card)
-	var bg=style("102539fa",22,28)
-	bg.border_width_top=5
+	var bg=style("0b1427f5",22,28)
+	bg.border_width_top=3
+	bg.border_width_bottom=2
+	bg.shadow_size=20
+	bg.shadow_color=Color("020714a0")
 	bg.border_color=Color(mint)
 	card.add_theme_stylebox_override("panel",bg)
 	stack=VBoxContainer.new()

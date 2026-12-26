@@ -88,6 +88,7 @@ func objective():
 	page("MISSION")
 	label(c.goals[r],22)
 func play(a):
+	sfx(5)
 	voice.stream=load("res://assets/%s%d.wav"%["a" if a==0 else "b",d.seed])
 	voice.volume_db=linear_to_db(d.fx)
 	voice.play()

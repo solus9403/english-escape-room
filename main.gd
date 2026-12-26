@@ -16,7 +16,7 @@ var worst=0.0
 func _ready():
 	setup()
 	add_child(p)
-	for a in [music,fx,voice]:add_child(a)
+	for a in [music,fx,voice,feet]:add_child(a)
 	music.stream=load("res://assets/bed.wav")
 	music.finished.connect(music.play)
 	timer=badge("",555,18,170)
@@ -46,7 +46,7 @@ func badge(t,x,y,w):
 func menu():
 	active=false
 	hud.hide()
-	page("E N G L I S H     /     E S C A P E",false)
+	page("E N G L I S H    E S C A P E     •     NIGHT SHIFT",false)
 	label("The Secret of Room 12",50)
 	label("학교 연구실의 보안 장치가 켜졌습니다. 열쇠 네 개를 찾아 탈출하세요.",21,mint)
 	label("WASD  이동     •     마우스  시점     •     E  조사     •     Esc  설정",20)
