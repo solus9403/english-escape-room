@@ -11,6 +11,8 @@ func found_count():
 		if r*3+i in d.found:count+=1
 	return count
 func inspect(i):
+	legacy(i)
+func legacy(i):
 	if i<5:
 		var cue=[[null,"slip","fold","clasp",2],[3,"slip","book","ratchet","click"],["book","slip",null,"fold","clasp"],["camera","fold","book","wind","clasp"],[6,6,6,"click","ratchet"]][r][i]
 		if cue!=null:sfx(cue)
@@ -61,7 +63,7 @@ func inspect(i):
 	elif d.stage>=2:bag()
 	else:
 		match r:
-			0:collect()
+			0:advance(2)
 			1:hideout()
 			2:keypad("")
 			3:
@@ -122,7 +124,7 @@ func bag():
 		var h=row()
 		card_image(h,j,[0,3,4,0][j],96)
 		label("%s KEY     /     %s"%[c.keys[j],c.codes[d.seed][j]],26,gold,h)
-		if j==r and d.stage==2:btn("출구에 사용",use_key,h,mint)
+		if j==r and d.stage==2:btn("출구에 사용",inspect.bind(5),h,mint)
 	btn("수집한 자료",journal)
 func use_key():
 	if p.target()!=5 and p.position.distance_to(room.door.global_position)>3:
@@ -150,14 +152,14 @@ func advance(n):
 	d.stage=n
 	if n==1:
 		sfx([2,1,"ratchet","click",7][r])
-		if r==0:room.reveal()
+		if r==0:sfx("bolt")
 		if r==1:room.open_annex()
 		page("04   /   UNLOCKED")
 		var steps=row()
 		card_image(steps,r,3,186)
 		label("  →  ",32,mint,steps)
 		card_image(steps,r,4,186)
-		label(["서랍이 열렸습니다. 05에서 열쇠를 꺼내세요.","뒤쪽에 열린 통로로 들어가 05에서 방과 물건을 찾으세요.","05 가방에 진짜 기록의 숫자를 입력하세요.","05 보물 상자에 목적지를 표시하세요.","05에 열쇠를 순서대로 꽂으세요."][r],22)
+		label(["잠금이 풀렸습니다. 05 서랍 손잡이를 당겨 열쇠를 꺼내세요.","뒤쪽에 열린 통로로 들어가 05에서 방과 물건을 찾으세요.","일치한 기록의 끝 숫자  %s  /  05 가방의 원통을 돌리세요."%c.trip_rows[[2,3,1][d.seed]][4] ,"05 보물 상자에 목적지를 표시하세요.","05에 열쇠를 순서대로 꽂으세요."][r],22)
 	elif n==2:
 		if r in [2,3]:sfx("bolt")
 		room.reveal()
@@ -396,3 +398,4 @@ func match_record():
 	label("AM   →   PM           /           ORDER           /           CLINIC           /           PIN",17,mint)
 	for a in c.trip_rows:btn("%s → %s     /     %s     /     %s     /     %s"%a,check.bind(a.slice(0,4)==c.trip.slice(0,4),1))
 	btn("기록장",journal)
+

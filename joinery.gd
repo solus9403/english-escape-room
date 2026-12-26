@@ -1,7 +1,7 @@
 extends RefCounted
 # Shared rounded blanks. Each face is sampled densely near the lip, leaving the flat
 # center as just two triangles. Position and normal agree at all six face seams.
-var forms={}
+static var forms={}
 var template=BoxMesh.new()
 func _init():
 	template.subdivide_width=6
@@ -15,6 +15,8 @@ func blank(size:Vector3,r:float):
 	var normals:PackedVector3Array=a[Mesh.ARRAY_NORMAL]
 	var uv:PackedVector2Array=a[Mesh.ARRAY_TEX_UV]
 	var tangent:PackedFloat32Array=a[Mesh.ARRAY_TANGENT]
+	var tint=PackedColorArray()
+	tint.resize(v.size())
 	var core=size*.5-Vector3.ONE*r
 	for i in v.size():
 		var q=v[i]
@@ -29,10 +31,15 @@ func blank(size:Vector3,r:float):
 		normals[i]=normal
 		var t=Vector3(tangent[4*i],tangent[4*i+1],tangent[4*i+2])
 		var b=n.cross(t)*tangent[4*i+3]
-		var delta=v[i]/size-q
-		uv[i]+=Vector2(delta.dot(t),delta.dot(b))
+		# Keep timber grain continuous through a fillet instead of sampling a box atlas seam.
+		var rel=v[i]/size
+		uv[i]=Vector2(rel.dot(t)+.5,rel.dot(b)+.5)
+		var rim=1.-normal.dot(n)
+		var patina=clampf(.92+.23*rim-.042*sin(27*v[i].x+13*v[i].y),.83,1.)
+		tint[i]=Color(patina,patina,patina)
 		t=t.slide(normal).normalized()
 		for j in 3:tangent[4*i+j]=t[j]
+	a[Mesh.ARRAY_COLOR]=tint
 	a[Mesh.ARRAY_VERTEX]=v
 	a[Mesh.ARRAY_NORMAL]=normals
 	a[Mesh.ARRAY_TEX_UV]=uv

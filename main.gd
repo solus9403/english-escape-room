@@ -1,4 +1,4 @@
-extends "res://missions.gd"
+extends "res://interaction.gd"
 var radar
 var guide
 var last_task=""
@@ -13,6 +13,7 @@ var count=6
 var scenario=0
 var assist=false
 var active=false
+var plan_tick=0.
 var sampling=0.0
 var elapsed=0.0
 var frames=0
@@ -121,12 +122,18 @@ func build_section(j):
 			if light is DirectionalLight3D or light is WorldEnvironment:
 				light.reparent(self)
 				shared_lights.append(light)
+	var maker=Bench.new()
+	maker.install(self,unit)
+	maker.free()
 	unit.position=ORIGINS[j]
 	wing[j]=unit
 	return unit
 func prepare_next():
-	if r<4:build_section(r+1)
+	if r<4:
+		var next=build_section(r+1)
+		next.visible=d.stage>=3
 func load_room():
+	end_grip()
 	last_task=""
 	for light in shared_lights:
 		remove_child(light)
@@ -149,7 +156,7 @@ func load_room():
 	p.speed=d.sens
 	music.volume_db=linear_to_db(d.music)
 	if r==1 and d.stage>=1:room.open_annex()
-	if d.stage>=2 or (r==0 and d.stage>=1):room.reveal()
+	if d.stage>=2:room.reveal()
 	if d.stage>=3:room.unlock()
 	sequence=[]
 	pad(-1)
@@ -168,6 +175,7 @@ func resume():
 	if active:Save.write(d)
 func _physics_process(dt):
 	if not active or panel.visible or d.done:return
+	if d.stage>=3 and wing.has(r+1):wing[r+1].visible=true
 	var before=p.position
 	p.walk(dt)
 	var local=room.to_local(p.position)
@@ -226,7 +234,10 @@ func _process(dt):
 	timer.text="연습" if d.practice else ("시간 초과" if left==0 else "%02d : %02d"%[int(left/60),left%60])
 	status.text="%02d   /   %s    %d·3"%[r+1,c.titles[r],found_count()]
 	status.add_theme_font_size_override("font_size",18)
-	radar.queue_redraw()
+	plan_tick+=dt
+	if plan_tick>.05 and not panel.visible:
+		plan_tick=0
+		radar.queue_redraw()
 	var aim=next_site()
 	var code=str([r,aim,d.stage,d.found.size()])
 	if code!=last_task:
@@ -246,6 +257,9 @@ func _process(dt):
 	prompt.text="E    /    "+c.sites[r][i] if i>=0 and i<=5 else ("열린 문을 통과하세요." if d.stage>=3 else task_line(aim))
 	prompt.add_theme_font_size_override("font_size",19)
 func _input(e):
+	if grip!=null and not (e is InputEventKey and e.keycode in [KEY_ESCAPE,KEY_F]):
+		handle_grip(e)
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if get_viewport().gui_get_focus_owner() is LineEdit and e.keycode!=KEY_ESCAPE:return
 		if e.keycode==KEY_F:

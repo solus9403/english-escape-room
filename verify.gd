@@ -19,50 +19,56 @@ func test():
 				for point in g.room.stations:assert(point!=null)
 			g.inspect(5)
 			assert(g.d.stage==0)
-			for j in 3:g.inspect(j)
+			for j in 3:
+				g.inspect(j)
+				var obj=g.grip
+				assert(not g.d.found.has(r*3+j))
+				pull(obj,Vector2(455,350),Vector2(805,350))
+				assert(g.d.found.has(r*3+j))
+				g.resume()
 			var c=g.c
 			g.inspect(3)
-			g.check(false,1)
-			assert(g.d.stage==0)
-			if r==0:
-				assert(c.agents.filter(func(a):return a[0][0]==c.agent[0][0] and a.slice(1,4)==c.agent.slice(1,4)).size()==1)
-				g.identify()
-				click(g,c.agent[0])
-			if r==1:
-				assert(c.timetable.filter(func(a):return a.slice(0,2)==c.table.slice(0,2)).size()==1)
-				g.tick(true)
-			if r==2:
-				assert(c.trip_rows.filter(func(a):return a.slice(0,4)==c.trip.slice(0,4)).size()==1)
-				g.append_photo(c.trip[0])
-				g.append_photo(c.trip[1])
-			if r==3:
-				assert(c.rows.count([c.hobbies[n],c.plans[n]])==1)
-				g.trail()
-				click(g,c.people[c.route]+"    /    "+"   ·   ".join(c.rows[c.route]))
-				g.move_map(0)
-				if c.route>=2:g.move_map(0)
-				g.move_map(1 if c.route in [1,2] else -1)
-				g.move_map(0)
-				assert(g.location()==c.route)
-			if r==4:
-				for i in 4:g.pick(i,n)
-				assert(g.d.keys.size()==4)
-				if n==0:assert(c.pin=="8734")
-			var expected=[c.agent[4]+"     /     It's "+c.agent[0]+"'s.","May I come in?","순서 확정","도착 확인","기록 대조"][r]
-			if r==1:
-				while g.dial!=int(c.table[1][0]):g.tick(true)
-				while g.minute!=int(c.table[1].substr(2)):g.tick(false)
-			click(g,expected)
-			if r==2:click(g,"%s → %s     /     %s     /     %s     /     %s"%c.trip_rows[[2,3,1][n]])
+			var board=g.grip
+			g.open_notes()
+			g.open_notes()
+			assert(board==g.grip)
+			match r:
+				0:
+					drop(board,[5,3,1,7,2,6,4,0].find(n),0)
+					board.engage()
+					drop(board,n,0)
+				1:
+					drop(board,1,0)
+					drop(board,0,1)
+					board.engage()
+					for k in 2:
+						var angle=int(c.table[1][0])*PI/6 if k==0 else int(c.table[1].substr(2))*PI/30
+						var source=Vector2(640,360)+Vector2.UP.rotated(-board.hands[k].rotation.z)*(106+70*k)
+						pull(board,source,Vector2(640,360)+Vector2.UP.rotated(angle)*(106+70*k))
+				2:
+					for k in 2:drop(board,board.labels.find(c.trip[k]),k)
+					board.engage()
+					drop(board,[2,3,1][n],0)
+				3:
+					for step in [[4,3],[4,5],[4,7,8],[4,7,6]][c.route]:
+						pull(board,board.xy(board.cards[0]),board.anchors[step])
+				4:set_wheels(board,[c.agent[1],c.table[0],c.trip[2],c.plans[n]])
+			board.engage()
+			assert(g.d.stage==1)
 			g.inspect(4)
-			if r==1:g.choose_room(n)
-			if r==2:g.press(c.trip_rows[[2,3,1][n]][4])
-			if r==4:
-				for k in c.order:g.insert_key(k)
-			if r==1:click(g,c.table[3])
-			if r==2:click(g,"OPEN")
-			if r==3:click(g,c.places[c.route])
-			if r==4:click(g,"잠금 해제")
+			board=g.grip
+			match r:
+				0:
+					pull(board,Vector2(640,307),Vector2(640,470))
+					assert(g.room.slide.position.z>.85)
+					board.down(Vector2(640,275))
+				1:set_wheels(board,c.table.slice(2,4))
+				2:set_wheels(board,[c.trip_rows[[2,3,1][n]][4]])
+				3:set_wheels(board,[c.places[c.route]])
+				4:
+					for k in 4:drop(board,c.order[k],k)
+			if r>0:board.engage()
+
 			assert(g.d.stage==2)
 			if n!=1:
 				g.restore()
@@ -70,10 +76,10 @@ func test():
 			elif r>0:assert(g.wing.size()==mini(5,r+2))
 			g.p.position=g.room.position+Vector3(0,.94,-4)
 			g.inspect(5)
-			if r==4:
-				for digit in c.pin:g.press(digit)
-				click(g,"OPEN")
-			else:g.use_key()
+			board=g.grip
+			if r==4:set_wheels(board,[c.pin[0],c.pin[1],c.pin[2],c.pin[3]])
+			else:drop(board,0,0)
+			board.engage()
 			assert(g.d.stage==3)
 			await create_timer(.95).timeout
 			g.p.position=g.room.position+Vector3(0,.94,-4)
@@ -129,9 +135,16 @@ func test():
 	await process_frame
 	await process_frame
 	quit()
-func click(g,s):
-	for b in g.stack.find_children("*","Button",true,false):
-		if b.text==s:
-			b.pressed.emit()
-			return
-	assert(false,"Missing button "+s)
+func pull(board,src,dst):
+	board.down(src)
+	board.drag(dst)
+	board.up(dst)
+func drop(board,j,k):
+	pull(board,board.homes[j],board.anchors[k])
+func set_wheels(board,values):
+	for i in values.size():
+		var v=board.anchors[i]
+		var delta=board.labels[i].find(values[i])
+		assert(delta>=0)
+		pull(board,v,v-Vector2(0,34*delta))
+

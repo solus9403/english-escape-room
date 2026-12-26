@@ -41,7 +41,7 @@ func exterior():
 		var weather=CPUParticles3D.new()
 		add_child(weather)
 		weather.position=Vector3(side*7.6,6,0)
-		weather.amount=220 if economical else 680
+		weather.amount=120 if economical else 410
 		weather.lifetime=5 if index==3 else 1.25
 		weather.preprocess=weather.lifetime
 		weather.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
@@ -51,9 +51,10 @@ func exterior():
 		weather.spread=12
 		weather.initial_velocity_min=1 if index==3 else 6
 		weather.initial_velocity_max=weather.initial_velocity_min*1.4
-		weather.mesh=BoxMesh.new()
-		weather.mesh.size=Vector3.ONE*.023 if index==3 else Vector3(.005,.148,.005)
+		weather.mesh=QuadMesh.new()
+		weather.mesh.size=Vector2.ONE*.023 if index==3 else Vector2(.006,.148)
 		var drops=StandardMaterial3D.new()
+		drops.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
 		drops.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		drops.albedo_color=Color("b5cce3" if index==3 else "435d78")
 		weather.material_override=drops

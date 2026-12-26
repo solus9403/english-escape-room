@@ -122,7 +122,7 @@ func reveal():
 		return
 	if slide:
 		if index in [2,3]:create_tween().tween_property(slide,"rotation:x",-1.36,.6)
-		else:create_tween().tween_property(slide,"position",slide.position+(Vector3(.88,0,0) if index==1 else Vector3(0,0,.48)),.54)
+		else:create_tween().tween_property(slide,"position",slide.position+Vector3(.88,0,0) if index==1 else Vector3(0,.84,.93),.54)
 	var n=stations[4]
 	var k=group(n,0,1.49,.48)
 	ring(k,-.17,0,0,.104,.034,brass,true)
@@ -148,6 +148,7 @@ var accent
 var materials={}
 static var shared_sky:Sky
 var stations=[]
+var artifacts=[]
 var opened=false
 var annex
 func open_annex():
@@ -158,11 +159,11 @@ func part(parent,pos,size,col,kind=0):
 		m.mesh=BoxMesh.new()
 	elif kind==1:
 		m.mesh=SphereMesh.new()
-		m.mesh.radial_segments=32
-		m.mesh.rings=16
+		m.mesh.radial_segments=16 if economical or size.length()<.22 else 32
+		m.mesh.rings=8 if economical or size.length()<.22 else 16
 	else:
 		m.mesh=CylinderMesh.new()
-		m.mesh.radial_segments=32
+		m.mesh.radial_segments=16 if economical or size.length()<.22 else 32
 		m.mesh.height=1
 	m.scale=size
 	if not materials.has(col):
@@ -197,7 +198,12 @@ func part(parent,pos,size,col,kind=0):
 			mat.albedo_texture=load("res://assets/"+texture+".jpg")
 			mat.normal_enabled=not economical
 			mat.normal_texture=load("res://assets/"+texture+"_n.jpg")
-			mat.normal_scale=.51
+			mat.normal_scale=.63 if texture in ["hide","rosewood"] else .42
+			mat.vertex_color_use_as_albedo=true
+			if not economical:
+				mat.roughness_texture=mat.albedo_texture
+				mat.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+				mat.roughness=minf(1.,mat.roughness*1.68)
 			mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		elif col in ["143653","106455","235444"]:
 			mat.roughness=.135
@@ -287,6 +293,10 @@ func build(c,r,low,lighting=true):
 	sun.light_color=Color("96c4ff")
 	sun.light_energy=.134
 	sun.shadow_enabled=not low
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance=17.
+	sun.shadow_normal_bias=.72
+	sun.shadow_bias=.055
 	if lighting:add_child(sun)
 	else:sun.free()
 	shell(r)
@@ -406,14 +416,17 @@ func merge_fixtures():
 	var movable=[door,annex,slide,globe]+motion+clock_hands+reels+slot_lights+locks
 	for m in find_children("*","MeshInstance3D",true,false):
 		if m.cast_shadow==0:continue
+		var small=m.scale.length()<.27
+		if small:m.cast_shadow=0
 		if m.mesh is BoxMesh:
-			if not economical:workshop.finish(m)
+			if not economical and not small:workshop.finish(m)
 		elif not (m.mesh is CylinderMesh or m.mesh is SphereMesh):continue
 		var node=m
 		while node!=self and node not in movable:node=node.get_parent()
 		if node!=self:continue
 		var mat=m.material_override
-		var key=[mat,m.mesh if m.mesh is ArrayMesh else m.mesh.get_class()]
+		var key=[mat,m.mesh if m.mesh is ArrayMesh else m.mesh.get_class(),m.cast_shadow]
+		if m.mesh is CylinderMesh or m.mesh is SphereMesh:key.append(m.mesh.radial_segments)
 		if m.mesh is CylinderMesh and m.mesh.top_radius!=m.mesh.bottom_radius:
 			if not is_equal_approx(m.mesh.top_radius,.002):continue
 			m.scale*=Vector3(m.mesh.bottom_radius,1,m.mesh.bottom_radius)
@@ -432,6 +445,7 @@ func merge_fixtures():
 		batch.multimesh.mesh=parts[0].mesh
 		batch.multimesh.instance_count=parts.size()
 		batch.material_override=mat
+		batch.cast_shadow=parts[0].cast_shadow
 		add_child(batch)
 		for j in parts.size():
 			batch.multimesh.set_instance_transform(j,global_transform.affine_inverse()*parts[j].global_transform)
