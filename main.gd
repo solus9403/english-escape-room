@@ -4,6 +4,7 @@ var status
 var prompt
 var auto_save=0.
 var steps=0.
+var walking=false
 var minutes=33
 var count=6
 var scenario=0
@@ -97,12 +98,14 @@ func load_room():
 		room.queue_free()
 	r=d.room
 	c=Cases.new(d.seed)
-	room=preload("room.gd").new()
+	room=preload("locations.gd").new()
 	add_child(room)
 	room.build(c,r,d.low)
-	p.position=Vector3(0,.94,4.27)
+	walking=false
+	steps=0.
+	p.position=Vector3(0,.94,3.73 if r==4 else 4.27)
 	p.rotation.y=0
-	p.eye.rotation.x=-.065
+	p.eye.rotation.x=[-.046,-.1,-.038,-.118,-.024][r]
 	p.speed=d.sens
 	music.volume_db=linear_to_db(d.music)
 	if r==1 and d.stage>=1:room.open_annex()
@@ -125,6 +128,7 @@ func resume():
 	if active:Save.write(d)
 func _physics_process(dt):
 	if not active or panel.visible or d.done:return
+	var before=p.position
 	p.walk(dt)
 	if p.position.z< -5.94 and d.stage>=3:
 		if r==4:
@@ -139,11 +143,16 @@ func _physics_process(dt):
 		Save.write(d)
 		return
 	if abs(p.position.x)>5 or abs(p.position.z)>10:load_room()
-	if p.get_real_velocity().length()>.5:
-		steps+=dt
-		if steps>.42:
-			sfx(0)
+	var moved=p.position.distance_to(before)
+	if moved>dt*.28:
+		steps+=moved
+		if not walking or steps>=1.34:
+			step_sound()
 			steps=0.
+		walking=true
+	else:
+		walking=false
+		steps=0.
 func _process(dt):
 	if not active:return
 	if OS.has_feature("web") and not panel.visible and elapsed<6:

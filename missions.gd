@@ -11,7 +11,10 @@ func found_count():
 		if r*3+i in d.found:count+=1
 	return count
 func inspect(i):
-	sfx(3)
+	if i<5:
+		var cue=[[null,"slip","fold","clasp",2],[3,"slip","book","ratchet","click"],["book","slip",null,"fold","clasp"],["camera","fold","book","wind","clasp"],[6,6,6,"click","ratchet"]][r][i]
+		if cue!=null:sfx(cue)
+	elif d.stage<2:sfx("bolt")
 	if i<3:
 		var k=r*3+i
 		if k not in d.found:d.found.append(k)
@@ -88,11 +91,13 @@ func objective():
 	page("MISSION")
 	label(c.goals[r],22)
 func play(a):
+	room.run_tape()
 	sfx(5)
 	voice.stream=load("res://assets/%s%d.wav"%["a" if a==0 else "b",d.seed])
 	voice.volume_db=linear_to_db(d.fx)
 	voice.play()
 func journal():
+	sfx("book")
 	page("FIELD NOTES     /     단서 기록장")
 	label(c.goals[r],21,mint)
 	for a in range(r+1):
@@ -104,6 +109,7 @@ func journal():
 	var f=field(d.notes,650)
 	f.text_changed.connect(func(v):d.notes=v)
 func bag():
+	sfx("clasp")
 	page("INVENTORY    /    열쇠 %d · 4"%d.keys.size())
 	for j in d.keys:
 		var h=row()
@@ -134,12 +140,13 @@ func check(ok,next):
 func advance(n):
 	d.stage=n
 	if n==1:
-		sfx(2)
+		sfx([2,1,"ratchet","click",7][r])
 		if r==0:room.reveal()
 		if r==1:room.open_annex()
 		page("04   /   UNLOCKED")
 		label(["서랍이 열렸습니다. 05에서 열쇠를 꺼내세요.","뒤쪽에 열린 통로로 들어가 05에서 방과 물건을 찾으세요.","05 가방에 진짜 기록의 숫자를 입력하세요.","05 보물 상자에 목적지를 표시하세요.","05에 열쇠를 순서대로 꽂으세요."][r],22)
 	elif n==2:
+		if r in [2,3]:sfx("bolt")
 		room.reveal()
 		if r<4:collect()
 		else:
@@ -147,7 +154,7 @@ func advance(n):
 			page("KEYS READY")
 			label("출구에서 열쇠 순서대로 숫자를 입력하세요.")
 	else:
-		sfx(9 if r==4 else 1)
+		sfx("vault" if r==4 else 1)
 		room.unlock()
 		resume()
 	Save.write(d)
@@ -186,7 +193,8 @@ func clockface():
 func tick(hour):
 	if hour:dial=dial%12+1
 	else:minute=(minute+10)%60
-	sfx(5)
+	sfx("ratchet" if hour else "click")
+	room.set_time(dial,minute)
 	clockface()
 func hideout():
 	page("Sure.    /    방을 고르고 물건 뒤를 확인하세요")
@@ -212,6 +220,7 @@ func records():
 	btn("초기화",inspect.bind(3),h)
 	if sequence.size()==2:btn("순서 확정",check.bind(sequence==c.trip.slice(0,2),1),null,gold)
 func append_photo(a):
+	sfx("slip")
 	if sequence.size()>=2:return
 	sequence.append(a)
 	records()
@@ -255,6 +264,7 @@ func town():
 	btn("초기화",reset_map,h)
 	btn("도착 확인",check.bind(location()==c.route,1))
 func move_map(v):
+	sfx("click" if v else "ratchet")
 	if v:direction=(direction+v+4)%4
 	else:
 		var nxt=pos+[Vector2i.UP*-1,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT][direction]
@@ -271,6 +281,7 @@ func archive():
 			btn(options[i][k],pick.bind(i,k),h,gold if sequence.size()>i and sequence[i]==k else "284960")
 	btn("기록 대조",check.bind(sequence==[d.seed,d.seed,d.seed,d.seed],1))
 func pick(i,k):
+	sfx("slip")
 	while sequence.size()<=i:sequence.append(-1)
 	sequence[i]=k
 	archive()
@@ -283,6 +294,8 @@ func slots():
 	btn("다시 배치",inspect.bind(4))
 	if sequence.size()==4:btn("잠금 해제",check.bind(sequence==c.order,2),null,mint)
 func insert_key(i):
+	room.slot_count(sequence.size()+1)
+	sfx("bolt")
 	sequence.append(i)
 	sfx(5)
 	slots()
@@ -295,6 +308,7 @@ func portrait_list():
 			var a=c.agents[j*4+i]
 			btn(a[0],portrait.bind(a),h)
 func portrait(a):
+	sfx("camera")
 	page(a[0]+"   /   "+a[1])
 	var board=Control.new()
 	board.custom_minimum_size=Vector2(720,300)

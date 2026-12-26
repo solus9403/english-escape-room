@@ -17,21 +17,35 @@ var sequence=[]
 func resume():
 	paused=false
 	super()
+var pool=[]
+var sounds={}
+var cursor=0
+func sample(id):
+	var path="res://assets/"+str(id)+".wav"
+	if not sounds.has(path):sounds[path]=load(path)
+	return sounds[path]
+func step_sound():
+	stride=(stride+1)%4
+	var surface=room.surface(p.position)
+	feet.stream=sample(surface+str(stride))
+	feet.pitch_scale=randf_range(.94,1.045)
+	feet.volume_db=linear_to_db(d.fx*.9)
+	feet.play()
 func sfx(id):
-	if id==0:
-		stride=(stride+1)%2
-		var rug=abs(p.position.x)<1.92 and abs(p.position.z)<4.7
-		id=([0,11] if rug else [12,13])[stride]
-		if not rug and p.position.z< -4.7:id=14
-		feet.stream=load("res://assets/%s.wav"%id)
-		feet.pitch_scale=randf_range(.91,1.06)
-		feet.volume_db=linear_to_db(d.fx*(.56 if rug else .8))
-		feet.play()
+	if str(id)=="0":
+		step_sound()
 		return
-	fx.pitch_scale=randf_range(.94,1.06) if id in [3,5] else 1.0
-	fx.volume_db=linear_to_db(d.fx)
-	fx.stream=load("res://assets/%s.wav"%id)
-	fx.play()
+	if pool.is_empty():
+		for i in 6:
+			var a=AudioStreamPlayer.new()
+			add_child(a)
+			pool.append(a)
+	var player=pool[cursor]
+	cursor=(cursor+1)%pool.size()
+	player.pitch_scale=randf_range(.95,1.055) if str(id) in ["3","5","slip","click","ratchet"] else 1.0
+	player.volume_db=linear_to_db(d.fx*(.56 if str(id) in ["slip","click","ratchet"] else .83))
+	player.stream=sample(id)
+	player.play()
 func pause_game():
 	paused=true
 	page("PAUSED    /    일시정지")

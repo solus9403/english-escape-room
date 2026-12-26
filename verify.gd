@@ -4,6 +4,7 @@ func _initialize():
 func test():
 	var g=load("res://main.tscn").instantiate()
 	g.Save.path="user://room12-test.save"
+	g.assist=true
 	root.add_child(g)
 	await process_frame
 	for n in 3:
@@ -11,6 +12,11 @@ func test():
 		g.start(false)
 		for r in 5:
 			assert(g.r==r)
+			if n==0:
+				assert(g.room.stations.size()==5)
+				for zone in ["wood","metal","stone","rug"]:
+					for j in 4:assert(g.sample(zone+str(j)).get_length()>.15)
+				for point in g.room.stations:assert(point!=null)
 			g.inspect(5)
 			assert(g.d.stage==0)
 			for j in 3:g.inspect(j)
@@ -104,6 +110,8 @@ func test():
 	g.voice.stop()
 	g.music.stop()
 	g.fx.stop()
+	g.feet.stop()
+	for a in g.pool:a.stop()
 	await create_timer(.4).timeout
 	g.queue_free()
 	await process_frame

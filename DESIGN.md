@@ -11,3 +11,9 @@ main.gd가 입력과 방 전환, pilot.gd가 충돌 이동과 광선, room.gd가
 Godot 4.5.1과 같은 버전의 공식 export templates를 설치하세요. Web은 스레드를 해제하고 Compatibility를 유지하세요. 빈 build/web 폴더를 만든 뒤 Godot 명령줄에서 --headless --export-release Web build/web/index.html을 사용합니다. Windows는 --headless --export-release "Windows Desktop" build/Room12.exe로 내보냅니다.
 
 웹 파일은 모두 같은 경로에 두고 HTTP로 제공하세요. 서버에서 .wasm은 application/wasm, .pck는 application/octet-stream을 사용합니다. 로컬 테스트는 압축 해제한 폴더에서 py -m http.server 8000 실행 후 http://localhost:8000 으로 접속합니다. Sites용 별도 패키지는 WASM을 gzip 압축하고 브라우저 DecompressionStream을 통해 복원합니다.
+
+## 공간 및 음향
+
+locations.gd에서 수사실, 야간 교실, 승강장, 산악 관측소와 금고실을 각기 구성합니다. room.gd는 표면 재질과 법선 맵, 공통 출구, 접촉 그림자, 고정 메시 배치를 처리합니다. 움직이는 서랍과 문, 시계 바늘, 지구본, 녹음기 릴은 고정 메시 묶음에서 제외합니다.
+
+실제 이동 거리 1.34m마다 표면에 맞는 구둣소리 네 가지를 순환합니다. 첫 발은 이동과 동시에 재생합니다. 효과음 채널 여섯 개와 전용 발소리 채널로 동시 재생하고, 듣기 대화는 독립 채널로 출력합니다.

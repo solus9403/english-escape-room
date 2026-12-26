@@ -4,7 +4,140 @@ const brass="ffbb53"
 const paper="fff0ce"
 const wood="9d593e"
 const accents=["1b7677","40579b","973d39","376445","664492"]
-var objects=[]
+var index=0
+var data
+var locks=[]
+var motion=[]
+var clock_hands=[]
+var globe
+var reels=[]
+var slot_lights=[]
+var terrain={}
+const flame="ffdfa0"
+const ice="65fcdc"
+const amber="ff8752"
+const iron="394456"
+const ivory="dec698"
+const cloth="6d2730"
+const tile="stone"
+const surfaces=["brick","lime","stone","alloy","oak"]
+func finish(mesh,key,u,v):
+	var id=str([key,u,v])
+	if not terrain.has(id):
+		var mat=StandardMaterial3D.new()
+		mat.albedo_texture=load("res://assets/"+key+".jpg")
+		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if key in surfaces:
+			mat.normal_enabled=true
+			mat.normal_texture=load("res://assets/"+key+"_n.jpg")
+			mat.normal_scale=.82
+			mat.roughness={"oak":.63,"alloy":.37,"stone":.35}.get(key,.8)
+			if key=="alloy":mat.metallic=.46
+		elif key=="range":mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.uv1_scale=Vector3(u,v,1)
+		terrain[id]=mat
+	mesh.material_override=terrain[id]
+	return mesh
+func group(parent,x,y,z,ang=0):
+	var n=Node3D.new()
+	parent.add_child(n)
+	n.position=Vector3(x,y,z)
+	n.rotation.y=ang
+	return n
+func post(x,z,w,d,h,ang=0,id=-1):
+	var b=solid(Vector3(x,h*.5,z),Vector3(w,h,d),id)
+	b.rotation.y=ang
+	var n=group(b,0,-h*.5,0)
+	return n
+func contact(x,z,w,d,angle=0):
+	var plane=MeshInstance3D.new()
+	plane.mesh=PlaneMesh.new()
+	plane.mesh.size=Vector2(w*1.94,d*1.98)
+	var mat=ShaderMaterial.new()
+	mat.shader=Shader.new()
+	mat.shader.code="shader_type spatial; render_mode unshaded, blend_mix, depth_draw_never; void fragment(){vec2 q=abs(UV-vec2(0.5))*2.0; ALBEDO=vec3(0.003,0.004,0.008); ALPHA=0.56*(1.0-smoothstep(0.12,0.91,length(q)));}"
+	plane.material_override=mat
+	plane.position=Vector3(x,.012,z)
+	plane.rotation.y=angle
+	plane.cast_shadow=0
+	add_child(plane)
+func stop(i,x,z,w,d,angle=0,h=2.35):
+	var b=post(x,z,w,d,h,angle,i)
+	stations[i]=b
+	contact(x,z,w,d,angle)
+	return b
+func tag(b,i,y,z,sz=.0041):
+	var title="%02d   %s"%[i+1,data.sites[index][i]]
+	var width=maxf(1.04,title.length()*sz*26)
+	box(b,0,y,z,width,.318,.049,navy)
+	box(b,0,y-.148,z+.031,width,.014,.012,ice if index==4 else brass)
+	sign3(b,title,0,y,z+.031,sz)
+func rod(parent,a,b,d,col):
+	var u=box(parent,0,0,0,d,d,a.distance_to(b),col)
+	u.position=(a+b)*.5
+	u.basis=Basis.looking_at(b-a,Vector3.RIGHT if abs((b-a).normalized().y)>.97 else Vector3.UP).scaled_local(Vector3(d,d,a.distance_to(b)))
+	return u
+func disk(n,x,y,z,d,t,col):
+	var o=box(n,x,y,z,d,t,d,col,2)
+	o.rotation.x=PI/2
+	return o
+func ring(n,x,y,z,r,t,col,vertical=false):
+	var o=MeshInstance3D.new()
+	var m=TorusMesh.new()
+	m.inner_radius=r-t
+	m.outer_radius=r+t
+	m.rings=48
+	m.ring_segments=8
+	o.mesh=m
+	n.add_child(o)
+	o.position=Vector3(x,y,z)
+	if vertical:o.rotation.x=PI/2
+	if not materials.has(col):
+		var sample=box(n,0,0,0,.001,.001,.001,col)
+		sample.queue_free()
+	o.material_override=materials[col]
+	return o
+func slab(n,x,y,z,w,h,d,key,u=1,v=1):
+	return finish(box(n,x,y,z,w,h,d,wood),key,u,v)
+func _process(dt):
+	if globe:globe.rotate_y(.11*dt)
+	for a in motion:a.rotate_y(dt*.24)
+func run_tape():
+	for n in reels:create_tween().tween_property(n,"rotation:z",n.rotation.z-TAU*3,4)
+func set_time(hour,minute):
+	if clock_hands.size()==2:
+		clock_hands[0].rotation.z=-(hour+minute/60.)*PI/6
+		clock_hands[1].rotation.z=-minute*PI/30
+func slot_count(count):
+	for i in slot_lights.size():slot_lights[i].material_override=materials[ice if i<count else iron]
+func reveal():
+	if opened:return
+	opened=true
+	if index==4:
+		slot_count(4)
+		return
+	if slide:
+		if index in [2,3]:create_tween().tween_property(slide,"rotation:x",-1.36,.6)
+		else:create_tween().tween_property(slide,"position",slide.position+(Vector3(.88,0,0) if index==1 else Vector3(0,0,.48)),.54)
+	var n=stations[4]
+	var k=group(n,0,1.49,.48)
+	ring(k,-.17,0,0,.104,.034,brass,true)
+	box(k,.08,0,0,.32,.053,.056,brass)
+	for x in [.12,.21]:box(k,x,-.044,0,.045,.104,.052,brass)
+	aura(k,Vector3.ZERO,.85,"ffcb60",.45)
+func unlock():
+	for strip in locks:strip.material_override=materials[ice]
+	if index==4:create_tween().tween_property(door,"position:y",5.2,1.56)
+	else:create_tween().tween_property(door,"position:x",2.45,.85)
+func surface(at):
+	if at.z< -4.92:return "metal"
+	match index:
+		0:return "rug" if abs(at.x)<1.55 and abs(at.z)<3.35 else "wood"
+		1:return "wood" if at.z<5.5 else "rug"
+		2:return "stone"
+		3:return "wood"
+	return "metal"
+
 var slide
 var door
 var accent
@@ -24,18 +157,21 @@ func part(parent,pos,size,col,kind=0):
 		m.mesh.rings=5
 	else:
 		m.mesh=CylinderMesh.new()
-		m.mesh.radial_segments=16
+		m.mesh.radial_segments=32
 		m.mesh.height=1
 	m.scale=size
 	if not materials.has(col):
 		var mat=StandardMaterial3D.new()
 		mat.albedo_color=Color.from_string(col,Color.WHITE)
 		mat.roughness=0.85
+		if col in [iron,brass,navy]:
+			mat.metallic=.32
+			mat.roughness=.34
 		if col in [wood,"dc995c","bc7e53","c88c61","b87950"]:
 			mat.albedo_texture=preload("res://assets/walnut.png")
 			mat.roughness=.6
 			if col!=wood and col!="dc995c":mat.uv1_scale=Vector3(4,1,1)
-		elif col in [navy,accent,brass]:
+		elif col in [navy,accent,brass,iron]:
 			mat.albedo_texture=preload("res://assets/brushed.png")
 			mat.roughness=.49
 			mat.metallic=.22 if col==brass else .08
@@ -75,11 +211,14 @@ func sign3(p,s,x,y,z,scale_px=0.006):
 	t.pixel_size=scale_px
 	t.text=s
 	t.modulate=Color(paper)
-	t.outline_size=0
+	t.outline_size=2
 	p.add_child(t)
 	t.position=Vector3(x,y,z)
 	return t
 func build(c,r,low):
+	data=c
+	index=r
+	stations.resize(5)
 	accent=accents[r]
 	var env=WorldEnvironment.new()
 	env.environment=Environment.new()
@@ -87,178 +226,77 @@ func build(c,r,low):
 	env.environment.background_color=Color("071328")
 	env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color=Color("91a8ef")
-	env.environment.ambient_light_energy=.34
+	env.environment.ambient_light_energy=.27
 	add_child(env)
 	var sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-56,-34,0)
 	sun.light_color=Color("96c4ff")
-	sun.light_energy=.19
+	sun.light_energy=.134
 	sun.shadow_enabled=not low
 	add_child(sun)
-	for j in 22:
-		box(self,0,-.06,5.25-j*.5,10,.12,.494,["bc7e53","c88c61","b87950"][j%3])
-	box(self,0,4.6,0,10,.2,11,"192644").cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for z in [-4,0,4]:
-		box(self,0,4.36,z,10,.28,.22,wood)
-		for x in [-2,2]:
-			box(self,x,4,z,.05,.75,.05,navy)
-			box(self,x,3.73,z,.43,.28,.43,brass,2)
-			box(self,x,3.59,z,.89,.18,.89,navy,2)
-			box(self,x,3.49,z,.95,.05,.95,brass,2)
-			box(self,x,3.41,z,.73,.21,.73,"ffdfa0",1)
-			aura(self,Vector3(x,3.3,z),2.6,"ffad57",.52)
-			if not low or z==0:lamp(Vector3(x,3.1,z),4.35,1.96 if not low else 4.5,"ffb96f")
-	var rug=box(self,0,.016,0,3.95,.03,9.5,navy)
-	box(self,0,.04,0,3.78,.024,9.34,brass)
-	box(self,0,.06,0,3.7,.024,9.26,"rug")
-	for z in [-4.05,4.05]:
-		for x in [-1,1]:
-			box(self,x*.15,.08,z,.4,.012,.046,"65fcdc").rotation.y=-x*.55
+	shell(r)
+	design(r)
+	merge_fixtures()
+func design(_r):pass
+func shell(r):
+	var height=[4.45,4.2,6.4,6.3,5.6][r]
+	var key=["brick","lime","brick","oak","alloy"][r]
+	slab(self,0,-.055,0,10,.11,11,["oak","oak","stone","oak","alloy"][r],3,3)
+	if r!=3:slab(self,0,height+.1,0,10,.2,11,"alloy" if r==4 else "oak",3,3).cast_shadow=0
 	for side in [-1,1]:
-		var wall=solid(Vector3(5.1*side,2,0),Vector3(.2,5,11))
-		wall.rotation.y=-side*PI/2
-		# Keep physical wall aligned to the local long axis.
-		wall.get_child(0).shape.size=Vector3(11,5,.2)
-		decor(wall,11)
-		for z in [-3.8,0,3.8]:
-			var shelf=solid(Vector3(side*4.48,1,z),Vector3(1,2,1.5))
-			shelf.rotation.y=-side*PI/2
-			shelf.get_child(0).shape.size=Vector3(1.5,2,1)
-			box(shelf,0,0,0,1.52,2,.8,wood)
-			for h in [0,1]:
-				box(shelf,0,h-.5,.42,1.35,.83,.04,navy)
-				for j in 7:
-					var ht=.4+((j+h+r)%4)*.09
-					box(shelf,-.55+j*.18,h-.88+ht/2,.48,.15,ht,.24,[brass,accent,"cb5947",paper][(j+h)%4])
-			box(shelf,0,1.19,0,.5,.42,.5,"cc6847",2)
-			for j in 7:
-				var a=j*PI*2/7
-				box(shelf,.23*sin(a),1.53,.23*cos(a),.36,.79,.32,["389668","65b458"][j%2],1).rotation.z=-sin(a)*.7
-		var front=solid(Vector3(side*3.05,2,-5.6),Vector3(4,5,.2))
-		decor(front,4)
-	if r==1:
-		annex=solid(Vector3(0,1.6,5.6),Vector3(2.2,3.2,.18),6)
-		annex.rotation.y=PI
-		box(annex,0,0,0,2.2,3.2,.22,navy)
-		sign3(annex,"05   /   Hideout",0,.35,.15,.005)
-		box(self,0,-.03,7.5,10,.09,4,wood)
-		box(self,0,3.6,7.5,10,.2,4,paper)
-		for side in [-1,1]:
-			var seg=solid(Vector3(side*3.05,2,5.6),Vector3(3.9,5,.2))
-			box(seg,0,0,0,3.9,5,.2,accent)
-			var edge=solid(Vector3(side*5.1,2,7.5),Vector3(.2,5,4))
-			box(edge,0,0,0,.2,5,4,paper)
-			var bed=solid(Vector3(side*3,0.4,8),Vector3(2,1,2.7))
-			box(bed,0,0,0,2,.8,2.7,wood)
-			box(bed,0,.45,0,2,.2,2.7,paper)
-			box(bed,0,.61,.77,1.45,.25,.59,paper,1)
-			box(bed,0,.61,-.46,2.05,.18,1.82,accent)
-	var back=solid(Vector3(0,2,9.6 if r==1 else 5.6),Vector3(10,5,.2))
-	back.rotation.y=PI
-	decor(back,10)
-	for x in [-3,0,3]:
-		box(back,x,.5,.15,2.6,2.65,.1,wood)
-		box(back,x,.5,.22,2.37,2.38,.08,"city")
-		box(back,x,.5,.32,.07,2.4,.09,navy)
-		box(back,x,.83,.32,2.4,.07,.09,navy)
-		box(back,x,-.73,.34,2.7,.11,.48,wood)
-	box(self,0,3.75,-5.5,2.3,1.6,.24,navy)
-	sign3(self,"ROOM   %02d"%(r+1) if r<4 else "FINAL",0,3.53,-5.32,.007)
-	door=solid(Vector3(0,1.48,-5.42),Vector3(2.1,3,.23),5)
-	box(door,0,0,0,2.1,3,.25,navy)
-	box(door,0,0,.14,1.85,2.78,.08,accent)
-	for x in [-1,1]:
-		box(self,x*1.1,1.49,-5.25,.12,3,.2,brass)
-		box(self,x*1.13,1.6,-6.55,.15,3.4,2.7,accent)
-	box(self,0,0,-6.7,2.2,.1,2.6,wood)
-	box(door,0,.38,.21,1.45,.65,.1,navy)
-	sign3(door,"EXIT",0,.38,.28,.008)
-	box(door,.64,-.18,.3,.17,.17,.3,brass)
-	for i in 5:
-		var side=-1 if i%2==0 else 1
-		var b=solid(Vector3(side*3.86,1.16,2.1-int(i/2)*4.1) if i<4 else Vector3(-2.9,1.16,-4.86),Vector3(2.36,2.32,1.35),i)
-		if i==4 and r==1:
-			b.position=Vector3(0,1.16,8.83)
-			b.rotation.y=PI
-		stations.append(b)
-		if i<4:b.rotation.y=-side*PI/2
-		box(b,0,-.68,0,2.25,.94,1.18,navy)
-		box(b,0,-.66,.6,2.08,.73,.05,accent)
-		box(b,0,-.18,0,2.47,.15,1.36,"dc995c")
-		box(b,0,-.27,0,2.44,.05,1.34,brass)
-		box(b,0,.8,-.59,2.35,1.85,.13,wood)
-		box(b,0,.8,-.5,2.22,1.7,.06,accent)
-		box(b,0,1.35,-.41,2.42,.49,.12,navy)
-		sign3(b,"%02d   %s"%[i+1,c.sites[r][i]],0,1.35,-.33,.00485)
-		prop(b,c.sites[r][i])
-		details(b,i)
-	night_door()
-	if r==1:lamp(Vector3(0,2.65,7.25),4.7,2.1,"8cbfff")
-	var plaque=box(self,2.87,2,-5.29,3.12,2,.12,navy)
-	sign3(self,"LAB  /  12",2.87,2.38,-5.2,.008)
-	sign3(self,"LESSONS\n"+c.units[r],2.87,1.75,-5.2,.005)
-	for h in [1.12,2.88]:box(self,2.87,h,-5.19,2.94,.035,.04,brass)
-	for j in 7:
-		box(self,2.28+j*.19,1.32,-5.19,.124,.068,.04,"65fcdc" if j<=r else accent)
-func decor(w,l):
-	box(w,0,0,0,l,5,.2,"354266")
-	box(w,0,-1.26,.12,l,1.55,.1,accent)
-	for h in [-1.9,-.48,1.97]:box(w,0,h,.2,l,.12,.18,wood)
+		var wall=post(5.1*side,0,11,.2,height,-side*PI/2)
+		slab(wall,0,height*.5,0,11,height,.2,key,5,2.6)
+		var front=post(side*3.05,-5.6,4,.2,height)
+		slab(front,0,height*.5,0,4,height,.2,key,1.97,2.6)
+		if r==1:
+			var back=post(3.05*side,5.6,4,.2,4)
+			slab(back,0,2,0,4,4,.2,key)
+		else:
+			pass
+		box(self,side*1.12,1.6,-6.53,.16,3.2,2.58,navy)
+		box(self,side*1.06,1.51,-5.33,.16,3,.32,iron)
+		locks.append(box(self,side*1.05,1.51,-5.15,.037,2.8,.04,amber))
+	var rear=post(0,9.6 if r==1 else 5.6,10,.2,height)
+	slab(rear,0,height*.5,0,10,height,.2,key,5,2.6)
+	slab(self,0,(height+3)/2,-5.6,2.17,height-3,.2,key)
+	box(self,0,0,-6.5,2.3,.09,2.5,iron)
+	box(self,0,3.05,-5.31,2.33,.18,.3,navy)
+	box(self,0,3.02,-5.14,1.65,.055,.04,ice)
+	door=solid(Vector3(0,1.48,-5.41),Vector3(2.1,3,.23),5)
+	box(door,0,0,0,2.09,3,.24,navy)
+	box(door,0,0,.13,1.91,2.81,.07,accent)
+	if r==4:
+		disk(door,0,0,.22,1.93,.19,iron)
+		for j in 12:
+			var a=PI*j/6
+			box(door,.84*sin(a),.84*cos(a),.34,.103,.22,.1,brass).rotation.z=-a
+		ring(door,0,0,.37,.67,.037,ice,true)
+	elif r==2:
+		for x in [-.44,.44]:
+			box(door,x,.3,.18,.81,1.2,.08,iron)
+			box(door,x,.3,.23,.71,1.1,.05,"city")
+	else:
+		for h in [-.87,.12,.96]:
+			box(door,0,h,.18,1.6,.64,.056,wood if r!=3 else iron)
+			box(door,0,h,.21,1.46,.52,.046,navy if r==0 else accent)
+		box(door,.75,-.28,.31,.34,.09,.19,brass)
+	box(door,0,.12,.395,1.03,.42,.052,navy)
+	sign3(door,"EXIT",0,.12,.43,.0064)
+	lamp(Vector3(0,2.42,-4.35),3.55,1.25,"78e6ff")
 func prop(b,s):
-	if s in ["Recorder","Clinic radio","Camera"]:
+	if s in ["Recorder","Clinic radio"]:
 		box(b,0,.31,0,1.39,.8,.59,navy)
 		box(b,0,.33,.3,1.3,.63,.06,"d56a42")
 		for x in [-.32,.32]:
 			box(b,x,.36,.36,.48,.48,.09,navy,1)
 			box(b,x,.36,.42,.24,.24,.04,paper,1)
 		box(b,0,.75,0,.8,.12,.22,brass)
-		if s=="Camera":box(b,0,.3,.49,.68,.68,.39,navy,1)
-	elif s=="Clock":
-		for j in 2:box(b,0,.48,-.29+j*.07,1.18-j*.12,1.18-j*.12,.12,[navy,paper][j],1)
-		for j in 12:box(b,.46*sin(j*PI/6),.48+.46*cos(j*PI/6),-.12,.045,.07,.04,navy)
-		box(b,0,.68,-.07,.045,.42,.06,navy)
-		box(b,.12,.48,-.06,.3,.06,.06,"dc4933")
 	elif s=="Hideout":
 		slide=Node3D.new()
 		b.add_child(slide)
 		box(slide,0,.5,0,1.2,1.2,.16,brass)
 		box(slide,0,.5,.09,1.06,1.06,.08,"99deea")
 		for j in 2:box(slide,.15+j*.17,.65,.15,.05,.58,.02,paper).rotation.z=-.43
-	elif s in ["Drawer","Suitcase","Treasure","Key slots","Hideout"]:
-		slide=Node3D.new()
-		b.add_child(slide)
-		box(slide,0,.26,0,1.66,.68,.92,wood)
-		box(slide,0,.58,0,1.75,.11,.98,navy)
-		for x in [-.61,.61]:box(slide,x,.24,0,.12,.68,.98,brass)
-		box(slide,0,.29,.5,.29,.26,.08,brass)
-		box(slide,0,.29,.56,.07,.14,.04,navy)
-		if s=="Suitcase":box(slide,0,.72,0,.7,.19,.14,navy)
-	elif s in ["Passports","Explorers","Lost & Found"]:
-		for j in 4:
-			var x=-.78+j*.52
-			box(b,x,.49,-.4,.45,.78,.04,paper)
-			box(b,x,.35,-.35,.34,.3,.05,[brass,navy,"de6856","419979"][j],1)
-			box(b,x,.57,-.32,.3,.33,.06,"de995e",1)
-			box(b,x,.69,-.28,.33,.18,.06,navy,1)
-	else:
-		for j in [-1,0,1]:
-			var page=box(b,j*.56,.48,-.36,.54,.82,.04,paper)
-			page.rotation.z=j*.14
-			for k in 4:box(b,j*.56,.67-k*.11,-.32,.36,.024,.03,navy)
-			box(b,j*.56,.87,-.29,.09,.09,.09,"df5038",1)
-		box(b,0,0,0,1,.15,.69,navy)
-		box(b,0,.08,0,.95,.05,.64,paper)
-func reveal():
-	if slide and not opened:
-		opened=true
-		create_tween().tween_property(slide,"position",Vector3(.24,0,.56),.55)
-		box(stations[4],-.61,.92,.14,.35,.35,.11,brass,1)
-		box(stations[4],-.25,.92,.14,.64,.1,.11,brass)
-		box(stations[4],0,.83,.14,.1,.17,.11,brass)
-func unlock():
-	for strip in locks:strip.material_override=materials["65fcdc"]
-	create_tween().tween_property(door,"position:x",2.3,.85)
-var locks=[]
 func lamp(at,radius,power,tint):
 	var light=OmniLight3D.new()
 	light.position=at
@@ -284,46 +322,30 @@ func aura(parent,at,width,tint,strength):
 	glow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(glow)
 	glow.position=at
-func night_door():
-	lamp(Vector3(0,2.6,-4.46),3.8,1.5,"4ae3ee")
-	box(self,0,3.06,-5.11,2.27,.12,.18,navy)
-	box(self,0,3.02,-4.99,1.53,.042,.048,"65fcdc")
-	aura(self,Vector3(0,3,-4.88),2.65,"36eae3",.27)
-	for side in [-1,1]:
-		box(door,.83*side,0,.205,.039,2.59,.04,brass)
-		locks.append(box(self,side*1.07,1.54,-5.12,.044,2.65,.05,"ff8752"))
-		for y in [.27,1.4,2.68]:
-			box(self,side*1.09,y,-5.13,.28,.17,.22,navy)
-			box(self,side*1.09,y,-5,.091,.091,.055,brass,1)
-	for y in [-1.25,-.69,.92,1.25]:box(door,0,y,.21,1.63,.045,.05,brass)
-	for j in 9:box(door,-.47+j*.118,-.97,.23,.058,.29,.045,navy).rotation.z=-.46
-	for side in [-1,1]:
-		for z in [-3.75,0,3.75]:
-			var x=4.72*side
-			box(self,x,3.46,z,.35,.91,.35,brass,2)
-			box(self,x,3.46,z,.37,.75,.37,"ffdfa0",2)
-			aura(self,Vector3(x-side*.29,3.46,z),1.72,"ff9645",.48)
-		for y in [3.94,4.09]:box(self,side*4.58,y,0,.076,.076,10.95,brass)
-func details(b,i):
-	for side in [-1,1]:
-		box(b,side*1.08,-.66,.65,.045,.81,.055,brass)
-		box(b,side*1.106,.58,-.355,.036,1.21,.043,brass)
-		for j in [-1,1]:
-			var x=side*.51
-			var y=-.67+j*.172
-			box(b,x,y,.641,.97,.316,.044,wood)
-			box(b,x,y,.672,.42,.105,.031,brass)
-			box(b,x,y,.692,.29,.054,.02,navy)
-			box(b,x,y-.077,.721,.32,.043,.077,brass)
-		box(b,side*.99,-1.105,.59,.15,.11,.155,brass)
-	box(b,0,1.087,-.32,2.19,.025,.049,"65fcdc")
-	box(b,0,1.632,-.37,2.42,.042,.118,brass)
-	for k in 3:box(b,-.98+k*.096,-.188,.7,.052,.042,.035,"65fcdc" if k<=i else brass)
-	var at=b.to_global(Vector3(0,.85,.59))
-	lamp(at,1.96,.76,"ffd599")
-	for j in 2:
-		var x=.72+j*.22
-		box(b,x,.04,.33,.145,.29,.145,"172638",2)
-		box(b,x,.087,.33,.148,.119,.148,brass,2)
-		box(b,x,.225,.33,.083,.099,.083,"65fcdc",2)
-		aura(b,Vector3(x,.22,.39),.64,"55efe1",.34)
+
+# Batch only immobile boxes. Collision nodes and movable parts stay independent.
+func merge_fixtures():
+	var groups={}
+	var movable=[door,annex,slide,globe]+motion+clock_hands+reels+slot_lights+locks
+	for m in find_children("*","MeshInstance3D",true,false):
+		if not (m.mesh is BoxMesh) or m.cast_shadow==0:continue
+		var node=m
+		while node!=self and node not in movable:node=node.get_parent()
+		if node!=self:continue
+		var mat=m.material_override
+		if not groups.has(mat):groups[mat]=[]
+		groups[mat].append(m)
+	for mat in groups:
+		var parts=groups[mat]
+		if parts.size()<5:continue
+		var batch=MultiMeshInstance3D.new()
+		batch.multimesh=MultiMesh.new()
+		batch.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+		batch.multimesh.mesh=BoxMesh.new()
+		batch.multimesh.instance_count=parts.size()
+		batch.material_override=mat
+		add_child(batch)
+		for j in parts.size():
+			batch.multimesh.set_instance_transform(j,global_transform.affine_inverse()*parts[j].global_transform)
+			parts[j].hide()
+			parts[j].queue_free()
